@@ -65,7 +65,11 @@ Background, especially `archiveFormat` in `update.ml`.
   dependencies without asking the user.
 - `make` builds `unison-archives`; `make test` runs the tests;
   `make pdf` makes `_build/README.pdf` and
-  `_build/unison-archives.1.pdf`; `make clean` removes build output.
+  `_build/unison-archives.1.pdf`; `make install` installs the
+  program and man page under `~/.local` (`PREFIX`, `BINDIR`, `MANDIR`
+  and `DESTDIR` change that); `make clean` removes build output.
+  Test `install` with `DESTDIR` or `PREFIX` in the scratch directory,
+  never into the real `~/.local` unless the user asks.
 - `make pdf` uses podoc (`PANDOC=pandoc` for pandoc and LaTeX) for
   the README and groff for the man page, both with groff 1.25.0 from
   `GROFF_BIN`. The README's `.. raw:: ms` blocks are for podoc: the

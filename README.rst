@@ -79,11 +79,19 @@ make. There are no other dependencies.
    make          # builds ./unison-archives
    make test     # runs the tests
    make pdf      # makes _build/README.pdf and _build/unison-archives.1.pdf
+   make install  # installs the program and man page under ~/.local
    make clean    # removes the build output
 
 .. raw:: ms
 
    .EX-END
+
+``make install`` puts ``unison-archives`` in ``~/.local/bin`` and the
+man page in ``~/.local/share/man/man1``. ``make install
+PREFIX=/usr/local`` installs under ``/usr/local`` instead; ``BINDIR``
+and ``MANDIR`` set the two directories separately, and ``DESTDIR``
+stages the install under another directory. ``make uninstall``, with
+the same settings, removes the two files.
 
 ``make pdf`` needs podoc for the README and groff for the man page;
 podoc makes the PDF with groff. It uses groff 1.25.0 from
@@ -92,10 +100,7 @@ use another. ``make pdf PANDOC=pandoc`` uses pandoc and LaTeX (with
 the ``listings`` and ``geometry`` packages) for the README instead.
 The paper is letter; ``make pdf PAPER=a4`` makes A4.
 
-There is no ``install`` target. Copy ``unison-archives`` to a
-directory on your ``PATH``, and the man page,
-``man/unison-archives.1``, to ``man1`` in a directory on your
-``MANPATH``. To read it without installing it:
+To read the man page without installing it:
 
 .. raw:: ms
 

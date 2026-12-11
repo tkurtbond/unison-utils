@@ -870,6 +870,28 @@ why. The longest example line is now 98 characters, so every example
 is at 8 points. The README PDF is 5 pages with no groff warnings, and
 no text goes past the right margin.
 
+### Enhancement E3: `make install`
+
+#### E3 Background
+
+Asked for on 2026-12-11: `make install` should install under
+`~/.local` by default, with a way to choose another destination.
+Before this the README said to copy the files by hand.
+
+#### E3 Order
+
+E3.1 is done (2026-12-11). E3 has no open questions.
+
+#### Phase E3.1: `install` and `uninstall`
+
+Done, 2026-12-11. `PREFIX ?= $(HOME)/.local`, `BINDIR ?=
+$(PREFIX)/bin` and `MANDIR ?= $(PREFIX)/share/man`, with `DESTDIR`
+before them all for staging. `install` puts the program in `BINDIR`
+(mode 755) and the man page in `MANDIR/man1` (mode 644), making the
+directories; `uninstall` removes the two files. Tested with `DESTDIR`
+and `PREFIX` in a scratch directory, not in the real `~/.local`. The
+README's Building section describes them.
+
 ## Bug Fixes
 
 None yet.

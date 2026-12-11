@@ -19,7 +19,7 @@ CMX := $(MODULES:%=_build/%.cmx)
 # The test program, which uses Archive_file directly.
 TEST_PROGRAM := _build/test_archive_file
 
-.PHONY: all test pdf clean
+.PHONY: all test pdf install uninstall clean
 
 all: $(PROGRAM)
 
@@ -94,6 +94,22 @@ _build/README.pdf: README.rst | _build
 
 _build/unison-archives.1.pdf: man/unison-archives.1 | _build
 	$(GROFF) -mdoc -Tpdf -ww -dpaper=$(PAPER) -P-p$(PAPER) $< > $@
+
+# Installs under ~/.local by default: "make install PREFIX=/usr/local",
+# or set BINDIR and MANDIR separately.  DESTDIR is put before them all,
+# for staging.
+PREFIX ?= $(HOME)/.local
+BINDIR ?= $(PREFIX)/bin
+MANDIR ?= $(PREFIX)/share/man
+
+install: $(PROGRAM)
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
+	install -m 755 $(PROGRAM) $(DESTDIR)$(BINDIR)/unison-archives
+	install -m 644 man/unison-archives.1 $(DESTDIR)$(MANDIR)/man1/
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/unison-archives \
+	    $(DESTDIR)$(MANDIR)/man1/unison-archives.1
 
 clean:
 	rm -rf _build $(PROGRAM)
