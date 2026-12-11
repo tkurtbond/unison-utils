@@ -34,6 +34,20 @@ root_host and root_path:
   "///path"                    host (none)         path "///path"
   "alias"                      host (none)         path "alias"
   "//h/"                       host h              path ""
+host_matches:
+  "leaf1"              "leaf1"                true
+  "LEAF1"              "leaf1"                true
+  "leaf1"              "Leaf1"                true
+  "leaf"               "leaf1"                false
+  "leaf1"              "leaf"                 false
+  "leaf3"              "leaf3.example.org"    true
+  "leaf3.example"      "leaf3.example.org"    false
+  "leaf3.example.org"  "leaf3.example.org"    true
+  "LEAF3.Example.ORG"  "leaf3.example.org"    true
+  "leaf3"              "leaf3."               true
+  ""                   "leaf1"                false
+  ""                   ".hidden"              true
+  "leaf3.example.org"  "leaf3"                false
 parse_header:
   separator in this root: this root "//a//p/x synchronizing roots y", roots "//a//p/x synchronizing roots y, //b//p", hash matches
     split: "//a//p/x synchronizing roots y" "//b//p"

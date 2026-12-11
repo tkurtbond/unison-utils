@@ -172,6 +172,18 @@ let names () =
       "//central//home/u"; "//leaf3.example.org//home/u"; "//central/C:/Users";
       "/home/u"; "//host"; "///path"; "alias"; "//h/";
     ];
+  printf "host_matches:\n";
+  List.iter
+    (fun (pattern, host) ->
+      printf "  %-20S %-22S %b\n" pattern host (host_matches ~pattern host))
+    [
+      ("leaf1", "leaf1"); ("LEAF1", "leaf1"); ("leaf1", "Leaf1");
+      ("leaf", "leaf1"); ("leaf1", "leaf"); ("leaf3", "leaf3.example.org");
+      ("leaf3.example", "leaf3.example.org");
+      ("leaf3.example.org", "leaf3.example.org");
+      ("LEAF3.Example.ORG", "leaf3.example.org"); ("leaf3", "leaf3.");
+      ("", "leaf1"); ("", ".hidden"); ("leaf3.example.org", "leaf3");
+    ];
   printf "parse_header:\n";
   let show label hash lines =
     printf "  %s: " label;

@@ -149,3 +149,16 @@ val group : entry list -> set list
     case), then [this_root], then [roots_text]; a [this_root] with no
     host sorts after those with one.  Sets with no header come last,
     sorted by hash. *)
+
+(** {1 Choosing sets by host} *)
+
+val host_matches : pattern:string -> string -> bool
+(** [host_matches ~pattern host] is whether [pattern] names [host]:
+    ignoring case, it is the whole of [host], or the part of [host]
+    before its first [.], so ["leaf3"] matches ["leaf3.example.org"]. *)
+
+val matching_hosts : string list -> set -> string list
+(** [matching_hosts patterns set] is the hosts of the set's roots, this
+    root's and the others', that some pattern in [patterns] matches by
+    {!host_matches}, without repeats, in the order the roots are
+    written with this root first.  A set with no header has no hosts. *)

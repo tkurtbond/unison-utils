@@ -169,6 +169,91 @@ expect_empty "nothing on stderr for the fixture directory" "$tmp/err"
 TZ=UTC "$program" -d "$fixtures" > "$tmp/listing.actual" 2> "$tmp/err"
 compare "lists the fixtures" "$tests/listing.expected" "$tmp/listing.actual"
 
+## Choosing by host ##################################################
+
+# check NAME COMMAND...: COMMAND succeeds.
+check () {
+    local name=$1
+    shift
+    if "$@"; then pass "$name"; else fail "$name"; fi
+}
+
+TZ=UTC "$program" -d "$fixtures" -H leaf1 > "$tmp/leaf1.actual" 2> "$tmp/err"
+compare "-H leaf1 lists leaf1's sets" "$tests/leaf1.expected" "$tmp/leaf1.actual"
+
+# -H leaf1 must choose the leaf1 archive and the central archive that
+# syncs with leaf1, and nothing else: their hashes, computed here, must
+# be the only ones listed.
+leaf1_roots='//central//home/u, //leaf1//home/u'
+for this_root in //central//home/u //leaf1//home/u; do
+    printf '%s' "$this_root;$leaf1_roots;23" | md5sum | cut -c1-32
+done | sort > "$tmp/leaf1-hashes.expected"
+grep -o '^  [a-z][a-z][0-9a-f]\{32\}' "$tmp/leaf1.actual" | cut -c5- | sort -u \
+    > "$tmp/leaf1-hashes.actual"
+compare "-H leaf1 chooses exactly leaf1's two archives" \
+    "$tmp/leaf1-hashes.expected" "$tmp/leaf1-hashes.actual"
+
+expect_status "-H LEAF3 is found" 0 "$program" -d "$fixtures" -H LEAF3
+expect_grep "-H LEAF3 matches leaf3.example.org" '^  -H matches leaf3\.example\.org$' "$tmp/out"
+expect_status "-H with a domain is found" 0 "$program" -d "$fixtures" -H leaf3.example.org
+expect_grep "-H with a domain matches" '^  -H matches leaf3\.example\.org$' "$tmp/out"
+expect_status "-H leaf8 is found" 0 "$program" -d "$fixtures" -H leaf8
+expect_grep "-H leaf8 matches Leaf8" '^  -H matches Leaf8$' "$tmp/out"
+
+expect_status "-H for two hosts" 0 "$program" -d "$fixtures" -H leaf1 -H leaf2
+check "-H for two hosts lists four sets" \
+    [ "$(grep -c '^  -H matches' "$tmp/out")" -eq 4 ]
+
+expect_status "-H matching no host is an error" 1 "$program" -d "$fixtures" -H leaf
+expect_grep "-H matching no host is reported" '^unison-archives: -H leaf matches no host' "$tmp/err"
+check "-H matching no host lists no sets" \
+    [ "$(grep -c '^  -H matches' "$tmp/out")" -eq 0 ]
+expect_status "-H with one host matching nothing" 1 \
+    "$program" -d "$fixtures" -H leaf1 -H nosuch
+check "-H with one host matching nothing still lists the other" \
+    [ "$(grep -c '^  -H matches leaf1$' "$tmp/out")" -eq 2 ]
+expect_status "-H with no host is an error" 2 "$program" -d "$fixtures" -H ''
+
+## --rm ################################################################
+
+"$program" -d "$fixtures" -H leaf1 --rm 2> "$tmp/err" \
+    | sed "s|$fixtures|FIXTURES|g" > "$tmp/rm-leaf1.actual"
+compare "--rm -H leaf1 prints the commands" "$tests/rm-leaf1.expected" "$tmp/rm-leaf1.actual"
+
+# Run the commands on a copy, in a directory whose name needs quoting,
+# and check that exactly leaf1's two sets are gone.
+copy="$tmp/it's \$here"
+cp -a -- "$fixtures" "$copy"
+"$program" -d "$copy" -H leaf1 --rm > "$tmp/rm.sh"
+check "--rm commands run" sh "$tmp/rm.sh"
+ls -A -- "$fixtures" | grep -v -f "$tmp/leaf1-hashes.expected" > "$tmp/left.expected"
+ls -A -- "$copy" > "$tmp/left.actual"
+compare "--rm commands delete exactly leaf1's files" "$tmp/left.expected" "$tmp/left.actual"
+
+(cd "$tmp" && "$program" -d fixtures -H leaf1 --rm) > "$tmp/out"
+check "--rm gives absolute paths for a relative directory" \
+    [ "$(grep -c "^rm -- '$tmp/fixtures/" "$tmp/out")" -eq 6 ]
+
+expect_status "--rm without -H is an error" 2 "$program" -d "$fixtures" --rm
+expect_grep "--rm without -H is reported" 'needs -H' "$tmp/err"
+expect_status "--rm with --verify-only is an error" 2 \
+    "$program" -d "$fixtures" -H leaf1 --rm --verify-only
+
+## --verify-only #######################################################
+
+expect_status "--verify-only finds the planted problems" 1 \
+    "$program" -d "$fixtures" --verify-only
+compare "--verify-only reports them" "$tests/verify.expected" "$tmp/out"
+
+mkdir "$tmp/clean"
+cp -a -- "$fixtures"/??"$(head -n 1 "$tmp/leaf1-hashes.expected")" "$tmp/clean"
+expect_status "--verify-only passes a clean directory" 0 \
+    "$program" -d "$tmp/clean" --verify-only
+expect_empty "--verify-only prints nothing for a clean directory" "$tmp/out"
+
+expect_status "--verify-only -H leaf1 finds no problems" 0 \
+    "$program" -d "$fixtures" -H leaf1 --verify-only
+
 mkdir "$tmp/empty"
 expect_status "an empty directory is not an error" 0 "$program" -d "$tmp/empty"
 expect_grep "an empty directory is reported" '^No Unison state files in ' "$tmp/out"

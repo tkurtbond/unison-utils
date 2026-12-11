@@ -390,3 +390,26 @@ let group entries =
     | None -> (2, "", "", "", s.set_hash)
   in
   List.sort (fun a b -> compare (set_key a) (set_key b)) sets
+
+(* Choosing sets by host *)
+
+let host_matches ~pattern host =
+  let pattern = String.lowercase_ascii pattern
+  and host = String.lowercase_ascii host in
+  pattern = host
+  ||
+  match String.index_opt host '.' with
+  | Some i -> pattern = String.sub host 0 i
+  | None -> false
+
+let matching_hosts patterns set =
+  match set.header with
+  | None -> []
+  | Some (_, h) ->
+      List.filter_map root_host (h.this_root :: h.roots)
+      |> List.filter (fun host ->
+             List.exists (fun pattern -> host_matches ~pattern host) patterns)
+      |> List.fold_left
+           (fun seen host -> if List.mem host seen then seen else host :: seen)
+           []
+      |> List.rev

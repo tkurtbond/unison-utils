@@ -156,7 +156,7 @@ their hash, so their host can't be read from `~/.unison`.
 #### D1 Design
 
 ```
-unison-archives [-d DIR] [-H HOST]... [--rm] [--verify-only]
+unison-archives [-d DIR] [-H HOST]... [--rm | --verify-only]
 ```
 
 - `-d DIR`: the directory to read. Default `$UNISON`, else
@@ -165,14 +165,26 @@ unison-archives [-d DIR] [-H HOST]... [--rm] [--verify-only]
   one of the other roots' hosts. May be given more than once.
   Matching ignores case. A host is matched in full or up to its first
   `.`, so `-H leaf3` matches `leaf3.example.org` too, and the
-  listing shows which.
+  listing shows which (`-H matches ...`). Files with no readable
+  archive have no host, so `-H` leaves them out and says how many it
+  left out. A `-H` that matches no host is reported on standard
+  error and makes the exit status 1. `-H ""` is refused.
 - `--rm`: print, instead of the listing, `rm --` commands for every
   file in the selected sets, one per line, each file name quoted for
   the shell and given as an absolute path, with a comment line
-  before each set saying which roots it is for. Without `-H`, `--rm`
+  before each set saying which roots it is for, and any problem with
+  its files. The commands start with a comment saying to run them only
+  while Unison isn't running. A set with a hash mismatch is included:
+  Unison never reads it, so it is only clutter. Without `-H`, `--rm`
   is refused, so that it can't print commands to delete everything.
-- `--verify-only`: print only problems: hash mismatches, unreadable
-  files and files with no `ar` file. Exit status 1 if there are any.
+- `--verify-only`: print only problems, one `FILE: why` line each:
+  hash mismatches, unreadable files, sets whose header came from a
+  `tm` or `sc` file because there is no readable `ar` file, and files
+  with no readable archive at all. Exit status 1 if there are any.
+  It can't be given with `--rm`.
+- Exit status: 0 if all went well, 1 if `--verify-only` found problems
+  or a `-H` matched no host, 2 for a usage error or a directory that
+  can't be read.
 
 The listing, sorted by *thisRoot*'s host, then *thisRoot*, then
 *roots*:
@@ -207,7 +219,7 @@ Unknown (no readable archive with this hash)
 Do the phases in order: D1.1, D1.2, D1.3, D1.4, then D1.5. Each
 builds on the one before.
 
-Phases D1.1, D1.2 and D1.3 are done. Do Phase D1.4 next.
+Phases D1.1 to D1.4 are done. Do Phase D1.5 next.
 
 #### Phase D1.1: The project and the build
 
@@ -408,6 +420,52 @@ The plan:
 - Check the hash of every header that was read, and mark mismatches.
 
 #### Phase D1.4: Choosing by host, and `--rm`
+
+Done, 2026-12-11. `-H`, `--rm` and `--verify-only` work as in D1
+Design, which now has the details below; `make` has no warnings and
+all 47 tests pass. The work differs from the plan below in these
+ways:
+
+- Host matching is in `Archive_file`, as `host_matches` and
+  `matching_hosts`, and `test_archive_file names` checks it.
+- Each chosen set says which of its hosts matched (`-H matches ...`),
+  in the listing and in the `--rm` comments.
+- Files with no readable archive can't be chosen by host, so `-H`
+  leaves them out with a two-line note saying how many and to list
+  without `-H` to see them.
+- A `-H` that matches no host prints `unison-archives: -H HOST matches
+  no host in DIR` on standard error and the exit status is 1, so a
+  misspelt host isn't taken for "nothing to delete". `-H ""` is
+  refused, because it would match hosts starting with `.`.
+- `--rm` and `--verify-only` together are refused (exit 2).
+- `--rm` output starts with a comment naming the command and the
+  directory, and one saying to run the commands only while Unison
+  isn't running on this machine. A set's comments include any
+  `problem with FILE: why`. A relative `-d` is made absolute.
+- `--verify-only` also reports a set whose header came from a `tm` or
+  `sc` file, since that means its `ar` file is missing.
+- Tests: `-H leaf1` must list exactly the two sets whose hashes the
+  shell computes with `md5sum` from leaf1's roots. `-H` with case,
+  with a domain, with two hosts, with a prefix of a host (no match)
+  and with one host matching nothing are checked. The `--rm -H leaf1`
+  output is compared with `tests/rm-leaf1.expected` and then run with
+  `sh` on a copy of the fixtures in a directory named `it's $here`,
+  and the files left must be exactly the others. `--verify-only` is
+  checked on the fixtures (exit 1, `tests/verify.expected`) and on a
+  clean directory (exit 0, no output).
+- Planted bugs, each caught: `matching_hosts` looking only at
+  *thisRoot* failed 11 tests, `shell_quote` not escaping `'` failed
+  the two that run the `rm` commands, and `--verify-only` ignoring
+  mismatches failed its comparison.
+- Read-only on the real `~/.unison`: `--verify-only` reported the 4
+  `fp` files with no archive and exit 1. `-H` with this machine's
+  host chose all 47 sets and printed 94 `rm` lines (an `ar` and an
+  `fp` file for each), all under `~/.unison`. `-H` with one leaf
+  host chose its one set (2 `rm` lines). An unknown host gave the
+  message and exit 1. None of the output was kept, and none of the
+  commands was run.
+
+The plan:
 
 - `-H`, as in D1 Design.
 - `--rm`, as in D1 Design. Quote file names with single quotes,
