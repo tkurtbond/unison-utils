@@ -82,7 +82,7 @@ Unknown (no readable archive with this hash)
   fp2bc37d697697a8d9f60ec51aa1b2ad7b        58  2024-01-04 20:55
   fp303a60aa0c03f96a773b89c681cb3a4f        58  2026-11-30 09:00
     from profile leaf2.prf (computed): //central//home/u syncs with //leaf2//home/u, format 23
-    these roots' format 22 archive is arf389d5419c7517d9cb5c8929836b68c1: Unison still reads it, as a sync in format 23 didn't finish
+    these roots' format 22 archive is arf389d5419c7517d9cb5c8929836b68c1, still in use
   fp4e07ed1ccee998d5b6c9a50566f8bd1c        58  2026-11-21 12:00
     from profile leaf11.prf (computed): //central//home/u/src syncs with //leaf11//home/u/src, format 23
   fp7a03f51f5d57bbf0fddcc5f6e3646991        58  2022-05-06 07:08

@@ -64,7 +64,17 @@ Background, especially `archiveFormat` in `update.ml`.
 - Use only the standard library and `unix`. Don't add opam
   dependencies without asking the user.
 - `make` builds `unison-archives`; `make test` runs the tests;
-  `make clean` removes build output.
+  `make pdf` makes `_build/README.pdf` and
+  `_build/unison-archives.1.pdf`; `make clean` removes build output.
+- `make pdf` uses podoc (`PANDOC=pandoc` for pandoc and LaTeX) for
+  the README and groff for the man page, both with groff 1.25.0 from
+  `GROFF_BIN`. The README's `.. raw:: ms` blocks are for podoc: the
+  first sets the page and moves the table of contents to the front,
+  and `.EX-SIZE`/`.EX-END` around each literal block set it smaller.
+  A new literal block needs them too. After changing either document,
+  run `make pdf` and look at the PDFs: no line of an example should
+  run off the page, and groff (run with `-ww`) should print no
+  warnings.
 - Build with warnings enabled, and treat new warnings as errors
   to be fixed.
 

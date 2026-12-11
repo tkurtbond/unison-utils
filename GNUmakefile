@@ -19,7 +19,7 @@ CMX := $(MODULES:%=_build/%.cmx)
 # The test program, which uses Archive_file directly.
 TEST_PROGRAM := _build/test_archive_file
 
-.PHONY: all test clean
+.PHONY: all test pdf clean
 
 all: $(PROGRAM)
 
@@ -56,6 +56,44 @@ _build/test_archive_file.cmx: _build/archive_file.cmi _build/archive_file.cmx \
 
 test: $(PROGRAM) $(TEST_PROGRAM)
 	tests/run-tests ./$(PROGRAM) $(TEST_PROGRAM)
+
+# The documentation as PDF, on letter paper (override PAPER=a4).
+#
+# README.rst goes through podoc by default, or through pandoc:
+# "make pdf PANDOC=pandoc".  podoc makes PDF only through ms, with
+# groff; the README's raw ms blocks set its examples in a smaller size
+# and move the table of contents to the front.  pandoc makes the PDF
+# with LaTeX (its own ms output doesn't work with groff 1.25, which no
+# longer has the font "C"); the listings package breaks lines too long
+# for the page.  Both ignore the README's ".. contents::", so --toc
+# makes the table of contents.
+#
+# The man page goes through groff, whose PDF is better than mandoc's.
+# GROFF_BIN is put first on PATH so podoc finds the same groff.
+PAPER     ?= letter
+PANDOC    ?= podoc
+GROFF_BIN ?= /usr/local/sw/versions/groff/1.25.0/bin
+GROFF     ?= $(GROFF_BIN)/groff
+ifeq ($(notdir $(firstword $(PANDOC))),podoc)
+README_PDF_FLAGS := -t ms --pdf-engine-opt=-dpaper=$(PAPER) \
+    --pdf-engine-opt=-P-p$(PAPER)
+else
+README_PDF_FLAGS := --syntax-highlighting=idiomatic \
+    -V papersize=$(PAPER) -V geometry:margin=1in \
+    -V 'header-includes=\lstset{basicstyle=\ttfamily\small, \
+    columns=fixed,basewidth=0.5em,keepspaces=true,upquote=true, \
+    breaklines=true,breakindent=2em}'
+endif
+PDFS := _build/README.pdf _build/unison-archives.1.pdf
+
+pdf: $(PDFS)
+
+_build/README.pdf: README.rst | _build
+	PATH=$(GROFF_BIN):$$PATH $(PANDOC) -f rst -s --toc $(README_PDF_FLAGS) \
+	    -o $@ $<
+
+_build/unison-archives.1.pdf: man/unison-archives.1 | _build
+	$(GROFF) -mdoc -Tpdf -ww -dpaper=$(PAPER) -P-p$(PAPER) $< > $@
 
 clean:
 	rm -rf _build $(PROGRAM)

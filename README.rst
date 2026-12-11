@@ -5,6 +5,40 @@
 Utilities for managing Unison's state directory, ``~/.unison``. So
 far there is one, ``unison-archives``.
 
+.. raw:: ms
+
+   .\" For podoc and groff: .EX-SIZE PS VS sets the examples that
+   .\" follow in a smaller size, and .EX-END goes back.  .TC is
+   .\" moved to the front, before the page named "top" (gropdf).
+   .\" The page is 8.5x11 with 0.75-inch margins, wider than podoc's.
+   .nr LL 7i
+   .nr LT 7i
+   .nr FL 7i
+   .nr PO 0.75i
+   .po 0.75i
+   .nr HM 0.75i
+   .nr FM 0.75i
+   .de EX-SIZE
+   .nr EX-PS \\n[PS]
+   .nr EX-VS \\n[VS]
+   .nr PS \\$1
+   .nr VS \\$2
+   ..
+   .de EX-END
+   .nr PS \\n[EX-PS]
+   .nr VS \\n[EX-VS]
+   ..
+   .pdfpagename top
+   .\" ms's own TC sets roman numbers before the last page's footer is
+   .\" printed, so that page came out "iv"; this ends the page first.
+   .de TC
+   .pdfswitchtopage before top
+   .bp
+   .nr % 1
+   .af % i
+   .PX \\$*
+   ..
+
 .. contents::
    :local:
 
@@ -36,26 +70,60 @@ Building
 It needs OCaml with ``ocamlfind`` and the ``unix`` library, and GNU
 make. There are no other dependencies.
 
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
 ::
 
    make          # builds ./unison-archives
    make test     # runs the tests
+   make pdf      # makes _build/README.pdf and _build/unison-archives.1.pdf
    make clean    # removes the build output
+
+.. raw:: ms
+
+   .EX-END
+
+``make pdf`` needs podoc for the README and groff for the man page;
+podoc makes the PDF with groff. It uses groff 1.25.0 from
+``/usr/local/sw/versions/groff/1.25.0/bin``: set ``GROFF_BIN`` to
+use another. ``make pdf PANDOC=pandoc`` uses pandoc and LaTeX (with
+the ``listings`` and ``geometry`` packages) for the README instead.
+The paper is letter; ``make pdf PAPER=a4`` makes A4.
 
 There is no ``install`` target. Copy ``unison-archives`` to a
 directory on your ``PATH``, and the man page,
 ``man/unison-archives.1``, to ``man1`` in a directory on your
-``MANPATH``. To read it without installing it::
+``MANPATH``. To read it without installing it:
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    man -l man/unison-archives.1
+
+.. raw:: ms
+
+   .EX-END
 
 
 Usage
 -----
 
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
 ::
 
    unison-archives [-d DIR] [-H HOST]... [--rm | --verify-only]
+
+.. raw:: ms
+
+   .EX-END
 
 ``-d DIR``
    The directory to read. The default is ``$UNISON`` if it is set,
@@ -107,7 +175,13 @@ Unison keeps a set of files for each root of each sync. They share a
 The listing has one block for each set. Here is one set from each
 end of a sync between ``central`` and ``leaf1``, as
 ``unison-archives -H leaf1`` lists them when the files for both are in
-one directory::
+one directory:
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    central  //central//home/u
      syncs with  //leaf1//home/u
@@ -124,6 +198,10 @@ one directory::
      fp992601c248cce23e7196a07ade5bbda1        58  2026-12-01 10:00
      lk992601c248cce23e7196a07ade5bbda1         0  2026-12-01 10:00
      lk992601c248cce23e7196a07ade5bbda112345    0  2026-12-01 10:00
+
+.. raw:: ms
+
+   .EX-END
 
 The first line is the host and root the set is for: the machine
 whose ``~/.unison`` it is in. "syncs with" is the other root of the
@@ -152,7 +230,13 @@ A file that couldn't be read is followed by a ``problem:`` line
 saying why.
 
 Files that have no readable archive with their hash are listed last,
-under "Unknown"::
+under "Unknown":
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    Unknown (no readable archive with this hash)
      fp2bc37d697697a8d9f60ec51aa1b2ad7b        58  2024-01-04 20:55
@@ -161,9 +245,13 @@ under "Unknown"::
        from profile old-leaf9.prf (computed): //central//home/u syncs with //leaf9//home/u, format 23
      fp303a60aa0c03f96a773b89c681cb3a4f        58  2026-11-30 09:00
        from profile leaf2.prf (computed): //central//home/u syncs with //leaf2//home/u, format 23
-       these roots' format 22 archive is arf389d5419c7517d9cb5c8929836b68c1: Unison still reads it, as a sync in format 23 didn't finish
+       these roots' format 22 archive is arf389d5419c7517d9cb5c8929836b68c1, still in use
      arf03b88f79dd22690ba345dfb9d68b46c        25  2025-02-03 04:05
        problem: there is no second line
+
+.. raw:: ms
+
+   .EX-END
 
 The host and roots are in the archive only, so for an ``fp`` file
 with no archive they can't be read. Usually it is left over from a
@@ -224,7 +312,13 @@ Deleting a host's files: ``--rm``
 
 ``unison-archives -H HOST --rm`` prints an ``rm`` command for each file
 of the sets that ``-H`` chooses, with comments saying what each set
-is for::
+is for:
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    # unison-archives --rm -H 'leaf1', for /home/u/.unison
    # Run these only while Unison isn't running on this machine.
@@ -234,6 +328,10 @@ is for::
    #   -H matches leaf1
    rm -- '/home/u/.unison/arac5ebccf1269c8a601320991dc8e946b'
    rm -- '/home/u/.unison/fpac5ebccf1269c8a601320991dc8e946b'
+
+.. raw:: ms
+
+   .EX-END
 
 The file names are absolute and quoted for the shell, so the output
 can be saved, read, and run with ``sh``. Every file of a set goes:
@@ -273,9 +371,19 @@ Suppose ``leaf1`` syncs with the central machine ``central``, and
 
 1. Make sure Unison isn't running on either machine.
 
-2. On ``leaf1``, run::
+2. On ``leaf1``, run:
+
+   .. raw:: ms
+
+      .EX-SIZE 8p 10p
+
+   ::
 
       unison-archives -H leaf1 --rm > rm-archives
+
+   .. raw:: ms
+
+      .EX-END
 
    On ``leaf1`` every set has a root on ``leaf1``, so this chooses
    all of them, and that is what you want: every archive there is
@@ -292,11 +400,21 @@ Suppose ``leaf1`` syncs with the central machine ``central``, and
    deleted.
 
 If you delete the archive on only one of the machines, Unison doesn't
-sync. It stops with::
+sync. It stops with:
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    Warning: inconsistent state.
    The archive file is missing on some hosts.
    For safety, the remaining copies should be deleted.
+
+.. raw:: ms
+
+   .EX-END
 
 followed by a line for each archive saying "should be DELETED" or "is
 MISSING". This is safe: delete the archives it names and run it again.
@@ -329,11 +447,21 @@ machine's name as Unison sees it: ``$UNISONLOCALHOSTNAME`` if that is
 set, otherwise the host name.
 
 An archive starts with three lines of text, which is all
-``unison-archives`` reads::
+``unison-archives`` reads:
+
+.. raw:: ms
+
+   .EX-SIZE 8p 10p
+
+::
 
    Unison archive format 23
    Archive for root //leaf1//home/u synchronizing roots //central//home/u, //leaf1//home/u
    Written at 2026-12-01 at 10:00:01 - case sensitive mode
+
+.. raw:: ms
+
+   .EX-END
 
 The program reads *thisRoot* and *roots* from the second line,
 computes the hash, and checks that it is the file's name. A

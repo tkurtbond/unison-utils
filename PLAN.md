@@ -757,6 +757,119 @@ an mdoc delimiter and left `.Li` empty. `~` is written `\(ti` so it
 renders as a plain tilde. There is no install target, as for the
 program.
 
+### Enhancement E2: PDFs of the documentation
+
+#### E2 Background
+
+Asked for on 2026-12-11: a `pdf` target in `GNUmakefile` that builds
+`README.pdf` and `unison-archives.1.pdf` in `_build`. Available on
+this machine: `rst2latex` (docutils), `pdflatex`, `xelatex`,
+`mandoc`, groff 1.25.0 (with a `pdfroff` from groff 1.23, which fails
+with it), pandoc 3.14 and podoc 0.3.1 (a subset of pandoc that makes
+PDF only through groff); not `rst2pdf`. The README is ASCII, so
+`pdflatex` does.
+
+Decided on 2026-12-11, after E2.1: the man page's PDF is made with
+groff, since `mandoc -T pdf` is worse than groff's; the README's with
+pandoc, through a `PANDOC ?= pandoc` variable so that
+`make pdf PANDOC=podoc` uses podoc; `_build` keeps its name.
+
+#### E2 Order
+
+E2.1, E2.2 and E2.3 are done (2026-12-11); E2.2 replaced E2.1's
+tools, and E2.3 made podoc the default. E2 has no open questions.
+
+#### Phase E2.1: The `pdf` target
+
+Done, 2026-12-11. `make pdf` runs `rst2latex` and then `pdflatex`
+twice (for the PDF's bookmarks) for `_build/README.pdf`, and
+`mandoc -T pdf` for `_build/unison-archives.1.pdf`, on letter paper
+(`PAPER=a4` for A4); `make clean` removes them with `_build`. What
+the README needed:
+
+- `--use-docutils-toc`: its `.. contents:: :local:` is a local table
+  of contents, which LaTeX's can't do, and `rst2latex --halt=warning`
+  stopped on it.
+- `--use-latex-citations --new-column-widths`, docutils 1.0's
+  defaults, to silence its warnings that they will change.
+- The default text width left 28 lines too wide, the example
+  listings mostly. With 1in margins 7 were left, the longest about
+  140 characters, so literal blocks are set with `listings`, which
+  breaks long lines (`breaklines`), with straight quotes
+  (`upquote`), and `\emergencystretch` takes care of the rest:
+  `_build/README.log` has no `Overfull` lines.
+
+`make pdf` isn't part of `make test`, since it needs LaTeX.
+
+#### Phase E2.2: pandoc and groff
+
+Done, 2026-12-11. The README goes through `$(PANDOC) -f rst -s --toc`
+and the man page through `groff -mdoc -Tpdf -ww`, with `PAPER` given
+to both. What was found:
+
+- pandoc's ms output doesn't work with groff 1.25: code is set in the
+  font `C`, which groff no longer has (it falls back to Times), and a
+  `.pdfbookmark` line is printed as text. So with pandoc the PDF is
+  made with LaTeX, its default, and code blocks are set with
+  `listings` (`--syntax-highlighting=idiomatic`), breaking long
+  lines; `fvextra` isn't installed. pandoc warns that its template
+  asks for a newer LaTeX (2026-06-01) than is installed (2025-11-01);
+  the PDF is right regardless.
+- podoc makes PDF only through ms, so when `PANDOC` names podoc the
+  flags are `-t ms` and the paper size for groff. Two faults remain
+  in its PDF, both podoc's or ms's: lines of an example too long for
+  the page are cut off (no-fill lines aren't broken), and the table
+  of contents is at the end (`pdfroff`, which moves it to the front,
+  fails here, see Background).
+- pandoc ignores `.. contents::`, so `--toc` makes the table of
+  contents.
+- groff warned about the man page's FILES list,
+  `-width "\(ti/.unison/*.prf"`: its mdoc can't measure a width with
+  an escape in it. It is now `-width "X/.unison/*.prf"`, the same
+  width; `mandoc -T lint` and `groff -ww` are both clean.
+
+#### Phase E2.3: podoc by default
+
+Done, 2026-12-11. Asked for on 2026-12-11: podoc is the default
+(`PANDOC ?= podoc`), groff 1.25.0 from
+`/usr/local/sw/versions/groff/1.25.0/bin` (`GROFF_BIN`) is used for
+both PDFs (put first on `PATH` for podoc, which finds groff there),
+and the README's examples are set smaller with raw ms blocks. The
+user said the layout can assume 8.5x11 paper. What was done:
+
+- The README's first `.. raw:: ms` block defines `.EX-SIZE PS VS`,
+  which saves the `PS` and `VS` registers and sets new ones, and
+  `.EX-END`, which restores them; each literal block is between the
+  two, at 8/10 points. podoc sets a
+  literal block with `.IP`, which takes its size from `PS`.
+- The same block sets the page for 8.5x11 with 0.75-inch margins
+  (`LL` 7i, `PO` 0.75i, and `.po 0.75i` since the first page has
+  already begun at `.TL`); 1-inch margins were tried first.
+  podoc's template, like pandoc's, sets `LL` 5.5i with 1.25i margins.
+- It names the first page `top` (`.pdfpagename`) and redefines `TC`
+  to call `.pdfswitchtopage before top` first, so the table of
+  contents is at the front. ms does this itself only with `.RP`,
+  which can't be given here: podoc's `.pdfinfo` lines have already
+  started the first page.
+- The new `TC` doesn't call ms's: that one (`pg@begin 1 i`) has the
+  page-number format changed to roman in `pg*end-page`, at the
+  `pg@bottom` trap, before the lower `pg*footer` trap prints the last
+  page's number, so the last page came out "iv" instead of "4" (the
+  same in groff 1.23 through 1.25). The new one calls `.bp` first,
+  then sets `%` to 1 in roman and calls ms's `PX` for the contents.
+- The blocks are ignored by every other writer; `rst2html`'s output
+  is the same as before.
+
+One example line still didn't fit: in the "Unknown" listing, the
+program's `these roots' format 22 archive is ...: Unison still reads
+it, as a sync in format 23 didn't finish` was 133 characters with its
+indent, and at 7 points it ended past the paper's edge. The user
+chose to shorten the message (2026-12-11): it is now `these roots'
+format 22 archive is FILE, still in use`, and the README explains
+why. The longest example line is now 98 characters, so every example
+is at 8 points. The README PDF is 5 pages with no groff warnings, and
+no text goes past the right margin.
+
 ## Bug Fixes
 
 None yet.

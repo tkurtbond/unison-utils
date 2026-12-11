@@ -271,8 +271,7 @@ let computed_lines c s =
                 if cand.format = "23" then
                   [
                     Printf.sprintf
-                      "these roots' format 22 archive is %s: Unison still \
-                       reads it, as a sync in format 23 didn't finish"
+                      "these roots' format 22 archive is %s, still in use"
                       ar.file;
                   ]
                 else
