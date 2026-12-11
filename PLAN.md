@@ -219,7 +219,8 @@ Unknown (no readable archive with this hash)
 Do the phases in order: D1.1, D1.2, D1.3, D1.4, then D1.5. Each
 builds on the one before.
 
-Phases D1.1 to D1.4 are done. Do Phase D1.5 next.
+All of D1's phases are done (2026-12-11). What is left is D1's open
+questions, and D2 if the user wants it.
 
 #### Phase D1.1: The project and the build
 
@@ -478,6 +479,34 @@ The plan:
   and nothing else.
 
 #### Phase D1.5: Documentation and checking on the real directory
+
+Done, 2026-12-11. `README.rst` is written and `rst2html
+--halt=warning` reports nothing; `make` has no warnings and all 49
+tests pass. The work differs from the plan below in these ways:
+
+- `--help` needed no change; the README follows it. Two new tests
+  check that the README has `--help`'s usage line and an entry for
+  each option `--help` lists. A changed usage line and a renamed
+  option entry, planted in the README, each made a test fail.
+- The README also has building, the listing and its notes, `--rm`,
+  `--verify-only`, and how the files are named. Its examples use the
+  fixtures' made-up hosts, not real ones.
+- "Reinstalling a machine" says to choose by the reinstalled
+  machine's host on both machines: on the central machine, `-H` with
+  its own name chooses every set. The messages quoted from Unison
+  were checked on 2026-12-11 against `update.ml`
+  (`doArchiveCrashRecovery`, the `ignorearchives` preference), and
+  that a missing `fp` file is simply made again against `fpcache.ml`
+  (`init`).
+- The real `~/.unison` on 2026-12-11, read-only: 47 sets (25 in
+  format 22, 22 in format 23), each with an `ar` file whose hash
+  verified and an `fp` file; 4 `fp` files with no archive, under
+  "Unknown"; no `lk`, `tm` or `sc` files; nothing marked as a problem
+  or a mismatch. `--verify-only` printed only the 4 `fp` files. The
+  directory `tmp` there (Unison's) is ignored, as it should be. The
+  output wasn't kept.
+
+The plan:
 
 - `README.rst`: what the program is for, the options, the listing,
   and a "Reinstalling a machine" section: run `unison-archives -H

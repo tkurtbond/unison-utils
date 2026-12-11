@@ -76,7 +76,7 @@ Background, especially `archiveFormat` in `update.ml`.
 | `tests/test_archive_file.ml` | test program that prints what `Archive_file` reads |
 | `tests/*.expected`        | expected output                                    |
 | `_build/`                 | build output (made by `make`, removed by `make clean`) |
-| `README.rst`              | user documentation (Phase D1.5)                    |
+| `README.rst`              | user documentation                                 |
 | `PLAN.md`                 | planned and finished work                          |
 
 When a new module is added, add it to `MODULES` in `GNUmakefile`, in
@@ -111,7 +111,9 @@ by hand before accepting it.
 - `README.rst` is the user documentation. After changing it, run
   `rst2html --halt=warning README.rst > /dev/null`, which must report
   nothing.
-- `unison-archives --help` and `README.rst` must agree.
+- `unison-archives --help` and `README.rst` must agree. `make test`
+  checks that the README has `--help`'s usage line and a ``` ``OPTION`` ```
+  entry for each option, but read both for the rest.
 
 ## How PLAN.md works
 

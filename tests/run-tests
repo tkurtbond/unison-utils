@@ -161,6 +161,24 @@ compare "Archive_file on names, roots and headers" \
 expect_status "--help exits 0" 0 "$program" --help
 expect_grep "--help shows usage" '^Usage: unison-archives' "$tmp/out"
 
+# README.rst must show the same usage line and describe every option.
+usage=$(sed -n 's/^Usage: //p' "$tmp/out")
+if grep -qxF "   $usage" "$tests/../README.rst"; then
+    pass "README.rst has the usage line"
+else
+    fail "README.rst has the usage line"
+fi
+missing=
+for option in $(sed -n 's/^  \(-[-a-zA-Z]*\).*/\1/p' "$tmp/out"); do
+    [ "$option" = -help ] && continue
+    grep -q "^\`\`$option[\` ]" "$tests/../README.rst" || missing="$missing $option"
+done
+if [ -z "$missing" ]; then
+    pass "README.rst describes every option"
+else
+    fail "README.rst describes every option (missing:$missing)"
+fi
+
 expect_status "reads the fixture directory" 0 "$program" -d "$fixtures"
 expect_empty "nothing on stderr for the fixture directory" "$tmp/err"
 

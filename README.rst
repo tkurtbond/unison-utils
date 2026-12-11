@@ -1,0 +1,291 @@
+=================
+ unison-utils
+=================
+
+Utilities for managing Unison's state directory, ``~/.unison``. So
+far there is one, ``unison-archives``.
+
+.. contents::
+   :local:
+
+
+unison-archives
+===============
+
+``unison-archives`` lists the archive files in Unison's directory
+(``ar*``, ``fp*``, ``lk*``, ``tm*`` and ``sc*``) with the hosts and
+roots each one is for. It can also print the ``rm`` commands that
+would delete the files for one host. It never changes anything in the
+directory itself.
+
+It is for this problem: a machine that syncs with others is
+reinstalled from scratch under its old host name, and its old archive
+files are still in ``~/.unison``. Unison then sees every file on that
+machine as deleted, and by default it propagates the deletions to the
+machines it syncs with. Deleting the old archive files first makes the
+next sync start from scratch, and that deletes nothing. See
+`Reinstalling a machine`_.
+
+It was written against Unison 2.53.7, and it reads archives written
+by Unison 2.51 and earlier too.
+
+
+Building
+--------
+
+It needs OCaml with ``ocamlfind`` and the ``unix`` library, and GNU
+make. There are no other dependencies.
+
+::
+
+   make          # builds ./unison-archives
+   make test     # runs the tests
+   make clean    # removes the build output
+
+There is no ``install`` target. Copy ``unison-archives`` to a
+directory on your ``PATH``.
+
+
+Usage
+-----
+
+::
+
+   unison-archives [-d DIR] [-H HOST]... [--rm | --verify-only]
+
+``-d DIR``
+   The directory to read. The default is ``$UNISON`` if it is set,
+   else ``~/.unison``, which is where Unison keeps its files.
+
+``-H HOST``
+   List only the sets with a root on *HOST*: this machine's root, or
+   the root it syncs with. Case doesn't matter, and *HOST* may be the
+   part of a host name before its first dot, so ``-H leaf3`` matches
+   ``leaf3.example.org``. A prefix of a host name doesn't match:
+   ``-H leaf`` doesn't match ``leaf1``. ``-H`` can be given more than
+   once, to choose the sets of several hosts.
+
+``--rm``
+   Instead of the listing, print an ``rm`` command for each file of
+   the chosen sets. It needs ``-H``, so that it can't print commands
+   to delete everything.
+
+``--verify-only``
+   Print only problems, one per line. It can't be given with ``--rm``.
+
+``--help``
+   Print a summary of the options.
+
+Exit status:
+
+- 0 if all went well;
+- 1 if ``--verify-only`` found problems, or if a ``-H HOST`` matched
+  no host;
+- 2 for a usage error, or a directory that can't be read.
+
+
+The listing
+-----------
+
+Unison keeps a set of files for each root of each sync. They share a
+32-digit hash and differ in their first two letters:
+
+======  ==============================================================
+``ar``  the archive: what Unison knew about the files after the last
+        sync
+``fp``  the fingerprint cache
+``lk``  a lock, while Unison is running (it may also have the process
+        ID on the end)
+``tm``  a new archive while it is being written
+``sc``  a scratch archive
+======  ==============================================================
+
+The listing has one block for each set. Here is one set from each
+end of a sync between ``central`` and ``leaf1``, as
+``unison-archives -H leaf1`` lists them when the files for both are in
+one directory::
+
+   central  //central//home/u
+     syncs with  //leaf1//home/u
+     format 23, written 2026-12-01 at 10:00:00, case sensitive mode
+     -H matches leaf1
+     arac5ebccf1269c8a601320991dc8e946b       217  2026-12-01 10:00
+     fpac5ebccf1269c8a601320991dc8e946b        58  2026-12-01 10:00
+
+   leaf1  //leaf1//home/u
+     syncs with  //central//home/u
+     format 23, written 2026-12-01 at 10:00:01, case sensitive mode
+     -H matches leaf1
+     ar992601c248cce23e7196a07ade5bbda1       215  2026-12-01 10:00
+     fp992601c248cce23e7196a07ade5bbda1        58  2026-12-01 10:00
+     lk992601c248cce23e7196a07ade5bbda1         0  2026-12-01 10:00
+     lk992601c248cce23e7196a07ade5bbda112345    0  2026-12-01 10:00
+
+The first line is the host and root the set is for: the machine
+whose ``~/.unison`` it is in. "syncs with" is the other root of the
+sync. The next line is copied from the archive: its format (22 for
+Unison 2.51 and earlier, 23 for later versions) and when it was
+written. "-H matches" says which host ``-H`` matched. Then come the
+set's files, with their sizes in bytes and when they were last
+modified, in local time.
+
+Sets are sorted by host, ignoring case, then by root. A root with no
+host (one renamed by Unison's ``rootalias`` preference) is listed
+under "(no host)", after the hosts.
+
+Some sets have a note:
+
+``header from the tm file: there is no readable ar file``
+   The set has no ``ar`` file, so its host and roots come from its
+   ``tm`` or ``sc`` file. Unison was probably interrupted while
+   writing the archive.
+
+``hash MISMATCH: these roots give ..., so Unison never reads this ar``
+   The file's name isn't the hash of the roots in it, so Unison will
+   never find it. It is only clutter, and safe to delete.
+
+A file that couldn't be read is followed by a ``problem:`` line
+saying why.
+
+Files that have no readable archive with their hash are listed last,
+under "Unknown"::
+
+   Unknown (no readable archive with this hash)
+     fp2bc37d697697a8d9f60ec51aa1b2ad7b        58  2024-01-04 20:55
+     arf03b88f79dd22690ba345dfb9d68b46c        25  2025-02-03 04:05
+       problem: there is no second line
+
+The host and roots are in the archive only, so for an ``fp`` file
+with no archive they can't be known. Usually it is left over from a
+profile that is no longer used, or from an archive that was deleted
+on its own. With ``-H`` these files are left out, with a note saying
+how many.
+
+Other files in the directory, such as profiles (``*.prf``) and
+``unison.log``, are ignored.
+
+
+Deleting a host's files: ``--rm``
+---------------------------------
+
+``unison-archives -H HOST --rm`` prints an ``rm`` command for each file
+of the sets that ``-H`` chooses, with comments saying what each set
+is for::
+
+   # unison-archives --rm -H 'leaf1', for /home/u/.unison
+   # Run these only while Unison isn't running on this machine.
+
+   # central  //central//home/u
+   #   syncs with  //leaf1//home/u
+   #   -H matches leaf1
+   rm -- '/home/u/.unison/arac5ebccf1269c8a601320991dc8e946b'
+   rm -- '/home/u/.unison/fpac5ebccf1269c8a601320991dc8e946b'
+
+The file names are absolute and quoted for the shell, so the output
+can be saved, read, and run with ``sh``. Every file of a set goes:
+``ar``, ``fp``, ``lk``, ``tm`` and ``sc``. Unison makes a new
+fingerprint cache when it is missing, and the ``fp`` file is no use
+without its archive.
+
+Read the commands before running them. Run them only while Unison
+isn't running on the machine, because Unison holds the ``lk`` file
+while it runs.
+
+
+Checking: ``--verify-only``
+---------------------------
+
+``unison-archives --verify-only`` prints a line for each problem, as
+*file*: *what's wrong*, and nothing if there are none. The problems
+are:
+
+- an archive whose name isn't the hash of its roots;
+- a set with no readable ``ar`` file (its header came from a ``tm``
+  or ``sc`` file);
+- a file with no readable archive with its hash;
+- a file that couldn't be read.
+
+The exit status is 1 if there are any problems, so it can be used in
+a script.
+
+
+Reinstalling a machine
+======================
+
+Suppose ``leaf1`` syncs with the central machine ``central``, and
+``leaf1`` is reinstalled under the same host name, with its old
+``~/.unison`` restored. Before syncing again:
+
+1. Make sure Unison isn't running on either machine.
+
+2. On ``leaf1``, run::
+
+      unison-archives -H leaf1 --rm > rm-archives
+
+   On ``leaf1`` every set has a root on ``leaf1``, so this chooses
+   all of them, and that is what you want: every archive there is
+   stale. Read ``rm-archives``, then run it with ``sh rm-archives``.
+
+3. On ``central``, do the same with ``-H leaf1``. This chooses only
+   ``central``'s sets that sync with ``leaf1``. Use ``leaf1``'s name
+   here, not ``central``'s: ``-H central`` would choose every set on
+   ``central``.
+
+4. Sync. Unison finds no archive on either machine and starts from
+   scratch. A file on only one side is copied to the other, and a
+   file that differs is a conflict for you to resolve. Nothing is
+   deleted.
+
+If you delete the archive on only one of the machines, Unison doesn't
+sync. It stops with::
+
+   Warning: inconsistent state.
+   The archive file is missing on some hosts.
+   For safety, the remaining copies should be deleted.
+
+followed by a line for each archive saying "should be DELETED" or "is
+MISSING". This is safe: delete the archives it names and run it again.
+(The message comes from ``doArchiveCrashRecovery`` in Unison's
+``update.ml``.)
+
+For a single profile, ``unison -ignorearchives`` gets the same result
+for one run without deleting anything: Unison ignores the existing
+archives and behaves as though it were being run for the first time
+on these replicas. ``unison-archives`` is for finding every archive for a
+host, and for clearing out the old files.
+
+If ``leaf1`` also syncs with machines other than ``central``, run step
+3 on each of them.
+
+
+How the files are named
+=======================
+
+Unison 2.53.7 names a set's files by the MD5 hash, in hexadecimal, of
+
+   *thisRoot*\ ``;``\ *roots*\ ``;``\ *format*
+
+where *thisRoot* is this machine's root, *roots* is both roots of the
+sync, in Unison's canonical order, joined with ``,`` and a space, and
+*format* is 23 (22 for archives written by Unison 2.51 and earlier).
+A root is written ``//``\ *host*\ ``/``\ *path*, so
+``//leaf1//home/u`` is ``/home/u`` on ``leaf1``. The host is the
+machine's name as Unison sees it: ``$UNISONLOCALHOSTNAME`` if that is
+set, otherwise the host name.
+
+An archive starts with three lines of text, which is all
+``unison-archives`` reads::
+
+   Unison archive format 23
+   Archive for root //leaf1//home/u synchronizing roots //leaf1//home/u, //central//home/u
+   Written at 2026-12-01 at 10:00:01 - case sensitive mode
+
+The program reads *thisRoot* and *roots* from the second line,
+computes the hash, and checks that it is the file's name. A
+fingerprint cache holds no host or root names, so its host is known
+only from the archive with the same hash.
+
+Each sync has a set of files at each end: the one in ``central``'s
+directory has ``central``'s root as *thisRoot*, and the one in
+``leaf1``'s has ``leaf1``'s. Both list the same roots, so their hashes
+differ.
