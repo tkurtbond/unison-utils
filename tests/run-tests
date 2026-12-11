@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# run-tests PROGRAM TEST-PROGRAM: test unison-archives, and its module
-# Archive_file through TEST-PROGRAM (tests/test_archive_file.ml).  Run by
-# "make test".
+# run-tests PROGRAM TEST-PROGRAM: test unison-archives, and its modules
+# Archive_file and Profile through TEST-PROGRAM
+# (tests/test_archive_file.ml).  Run by "make test".
 #
 # Builds the fixtures in a new directory under $UNISON_UTILS_TMP
 # (default /usr/local/sw/tmp, since /tmp is RAM-backed on the
@@ -59,6 +59,13 @@ expect_grep () {
 # expect_empty NAME FILE
 expect_empty () {
     if [ ! -s "$2" ]; then pass "$1"; else fail "$1"; sed 's/^/      /' "$2"; fi
+}
+
+# check NAME COMMAND...: COMMAND succeeds.
+check () {
+    local name=$1
+    shift
+    if "$@"; then pass "$name"; else fail "$name"; fi
 }
 
 ## The fixtures ########################################################
@@ -156,7 +163,16 @@ fi
 compare "Archive_file on names, roots and headers" \
     "$tests/names.expected" "$tmp/names.actual"
 
+# The include loop among them must end: a timeout makes a loop fail.
+timeout 30 "$test_program" profiles "$fixtures" > "$tmp/profiles.actual"
+compare "Profile reads the fixtures' profiles" \
+    "$tests/profiles.expected" "$tmp/profiles.actual"
+
 ## The program ########################################################
+
+# Profiles name files with no archive (PLAN.md, Development D2) by this
+# machine's host and $HOME, which make-fixtures's hashes assume.
+export UNISONLOCALHOSTNAME=central HOME=/home/u
 
 expect_status "--help exits 0" 0 "$program" --help
 expect_grep "--help shows usage" '^Usage: unison-archives' "$tmp/out"
@@ -187,14 +203,39 @@ expect_empty "nothing on stderr for the fixture directory" "$tmp/err"
 TZ=UTC "$program" -d "$fixtures" > "$tmp/listing.actual" 2> "$tmp/err"
 compare "lists the fixtures" "$tests/listing.expected" "$tmp/listing.actual"
 
-## Choosing by host ##################################################
+## Profiles ##########################################################
 
-# check NAME COMMAND...: COMMAND succeeds.
-check () {
-    local name=$1
-    shift
-    if "$@"; then pass "$name"; else fail "$name"; fi
-}
+# A local root through a symbolic link, written relative to $HOME: the
+# hash is of the path with the link resolved, as Unison makes it
+# (fspath.ml, canonizeFspath).  Needs a real directory, so it is made
+# here rather than by make-fixtures.
+mkdir -p "$tmp/home/real" "$tmp/links"
+ln -s real "$tmp/home/link"
+printf 'root = link\nroot = ssh://leaf1//home/u\n' > "$tmp/links/link.prf"
+real=$(realpath -- "$tmp/home/real")
+h=$(printf '%s' "//central/$real;//central/$real, //leaf1//home/u;23" | md5sum | cut -c1-32)
+printf 'Unison fingerprint cache format 3\n' > "$tmp/links/fp$h"
+HOME=$tmp/home "$program" -d "$tmp/links" > "$tmp/out" 2> "$tmp/err"
+expect_grep "a link in a local root is resolved" \
+    "^    from profile link.prf (computed): //central/$real syncs with //leaf1//home/u, format 23\$" \
+    "$tmp/out"
+UNISONLOCALHOSTNAME=elsewhere "$program" -d "$tmp/links" > "$tmp/out" 2> "$tmp/err"
+check "UNISONLOCALHOSTNAME gives this machine's host" \
+    [ "$(grep -c '(computed)' "$tmp/out")" -eq 0 ]
+HOME=$tmp/home "$program" -d "$tmp/links" --verify-only > "$tmp/out"
+expect_grep "--verify-only names the profile" \
+    "^fp$h: there is no readable archive with this hash (from profile link.prf, computed)\$" \
+    "$tmp/out"
+
+# The sets planted for the profiles are each named by their profiles,
+# and the orphan, which no profile gives, is not.
+check "the seven sets planted for the profiles are named" \
+    [ "$(grep -c '^    from profiles\? .* (computed): ' "$tmp/listing.actual")" -eq 7 ]
+orphan=$(printf '%s' 'orphan fingerprint cache' | md5sum | cut -c1-32)
+check "the orphan isn't named" \
+    [ "$(grep -A1 "^  fp$orphan " "$tmp/listing.actual" | grep -c 'computed')" -eq 0 ]
+
+## Choosing by host ##################################################
 
 TZ=UTC "$program" -d "$fixtures" -H leaf1 > "$tmp/leaf1.actual" 2> "$tmp/err"
 compare "-H leaf1 lists leaf1's sets" "$tests/leaf1.expected" "$tmp/leaf1.actual"

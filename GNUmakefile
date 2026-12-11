@@ -12,7 +12,7 @@ OCAMLOPT  := $(OCAMLFIND) ocamlopt -package $(PACKAGES) -w $(WARNINGS) \
 
 PROGRAM   := unison-archives
 # In dependency order.
-MODULES   := archive_file unison_archives
+MODULES   := archive_file profile unison_archives
 
 CMX := $(MODULES:%=_build/%.cmx)
 
@@ -38,7 +38,8 @@ _build/%.cmx: src/%.ml | _build
 _build/%.cmx: tests/%.ml | _build
 	$(OCAMLOPT) -c -o $@ $<
 
-$(TEST_PROGRAM): _build/archive_file.cmx _build/test_archive_file.cmx
+$(TEST_PROGRAM): _build/archive_file.cmx _build/profile.cmx \
+                 _build/test_archive_file.cmx
 	$(OCAMLOPT) -linkpkg -o $@ $^
 
 # A module with an interface needs its .cmi before its .cmx.  A module
@@ -46,8 +47,12 @@ $(TEST_PROGRAM): _build/archive_file.cmx _build/test_archive_file.cmx
 # ocamlopt inlines across modules, so a .cmx records the .cmx of each
 # module it uses, and linking fails if it is older.
 _build/archive_file.cmx: _build/archive_file.cmi
-_build/unison_archives.cmx: _build/archive_file.cmi _build/archive_file.cmx
-_build/test_archive_file.cmx: _build/archive_file.cmi _build/archive_file.cmx
+_build/profile.cmx: _build/profile.cmi _build/archive_file.cmi \
+                    _build/archive_file.cmx
+_build/unison_archives.cmx: _build/archive_file.cmi _build/archive_file.cmx \
+                            _build/profile.cmi _build/profile.cmx
+_build/test_archive_file.cmx: _build/archive_file.cmi _build/archive_file.cmx \
+                              _build/profile.cmi _build/profile.cmx
 
 test: $(PROGRAM) $(TEST_PROGRAM)
 	tests/run-tests ./$(PROGRAM) $(TEST_PROGRAM)

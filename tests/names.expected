@@ -73,3 +73,61 @@ parse_header:
     split: "//a//p" "//b//p"
   no lines: error: the file is empty
   trailing space in format: error: the first line "Unison archive format 23 " has no format number
+parse_root:
+  "/home/u"                                Local "/home/u"
+  "  /home/u  "                            Local "/home/u"
+  "src"                                    Local "src"
+  "file:////home/u"                        Local "/home/u"
+  "file:///home/u"                         Local "home/u"
+  "file://h/p"                             Local "//h/p"
+  "ssh://leaf1//home/u"                    Remote "leaf1" "/home/u"
+  "ssh://leaf1/src"                        Remote "leaf1" "src"
+  "ssh://u@leaf1//home/u"                  Remote "leaf1" "/home/u"
+  "ssh://u.v@w@leaf1//home/u"              Remote "leaf1" "/home/u"
+  "ssh://leaf1:2222//home/u"               Remote "leaf1" "/home/u"
+  "ssh://u@leaf1:2222/src"                 Remote "leaf1" "src"
+  "ssh://leaf1"                            Remote "leaf1" ""
+  "ssh://leaf1/"                           Remote "leaf1" ""
+  "socket://leaf1:5000//home/u"            Remote "leaf1" "/home/u"
+  "ssh://[::1]//home/u"                    Remote "::1" "/home/u"
+  "socket://{/run/u.sock}//home/u"         Remote "{/run/u.sock}" "/home/u"
+  "rsh://leaf1//home/u"                    Remote "leaf1" "/home/u"
+  "unison://leaf1//home/u"                 Remote "leaf1" "/home/u"
+  "ssh:///home/u"                          None
+  "ftp://leaf1//home/u"                    None
+  "SSH://leaf1//home/u"                    None
+  "C:/Users/u"                             Local "C:/Users/u"
+candidates:
+  local and remote: 2
+    22  "//central//home/u"  "//central//home/u, //leaf1//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf1//home/u"  hash ok
+  remote first, two hosts here: 4
+    22  "//central//home/u"  "//central//home/u, //leaf1//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf1//home/u"  hash ok
+    22  "//Central//home/u"  "//Central//home/u, //leaf1//home/u"  hash ok
+    23  "//Central//home/u"  "//Central//home/u, //leaf1//home/u"  hash ok
+  two local roots: 4
+    22  "//central//a"  "//central//a, //central//b"  hash ok
+    22  "//central//b"  "//central//a, //central//b"  hash ok
+    23  "//central//a"  "//central//a, //central//b"  hash ok
+    23  "//central//b"  "//central//a, //central//b"  hash ok
+  a short host and a known long one: 4
+    22  "//central//home/u"  "//central//home/u, //leaf3//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf3//home/u"  hash ok
+    22  "//central//home/u"  "//central//home/u, //leaf3.example.org//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf3.example.org//home/u"  hash ok
+  a long host and a known short one: 4
+    22  "//central//home/u"  "//central//home/u, //leaf3.example.org//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf3.example.org//home/u"  hash ok
+    22  "//central//home/u"  "//central//home/u, //leaf3//home/u"  hash ok
+    23  "//central//home/u"  "//central//home/u, //leaf3//home/u"  hash ok
+  relative paths with a home and a known root: 4
+    22  "//central//home/u/src"  "//central//home/u/src, //leaf1//home/u/src"  hash ok
+    23  "//central//home/u/src"  "//central//home/u/src, //leaf1//home/u/src"  hash ok
+    22  "//central//home/u/src"  "//central//home/u/src, //leaf1//srv/u/src"  hash ok
+    23  "//central//home/u/src"  "//central//home/u/src, //leaf1//srv/u/src"  hash ok
+  relative paths without a home: 0
+  two remote roots: 0
+  one root: 0
+  three roots: 0
+  an unknown protocol: 0

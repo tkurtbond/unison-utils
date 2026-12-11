@@ -27,6 +27,10 @@ Unison's files come from that source, mainly:
 - `src/fpcache.ml`: the fingerprint cache (`fp*`) and its header.
 - `src/lock.ml`: how lock files (`lk*`) are made.
 - `src/os.ml`: `myCanonicalHostName`, `UNISONLOCALHOSTNAME`.
+- `src/ubase/prefs.ml`: how profiles are read (`readAFile`,
+  `parseLines`), including `include` and `source`.
+- `src/clroot.ml`: how a root in a profile is parsed (`parseUri`,
+  `parseRoot`).
 
 When a behaviour of Unison matters, cite the file and function in
 `PLAN.md`, and check it against the source rather than memory. If
@@ -70,10 +74,11 @@ Background, especially `archiveFormat` in `update.ml`.
 |---------------------------|----------------------------------------------------|
 | `GNUmakefile`             | build and test targets                             |
 | `src/archive_file.ml(i)`  | naming and reading Unison's state files            |
+| `src/profile.ml(i)`       | reading profiles and computing their archives' hashes |
 | `src/unison_archives.ml`  | the command line program                           |
 | `tests/make-fixtures`     | builds a directory of made-up state files          |
 | `tests/run-tests`         | the tests, run by `make test`                      |
-| `tests/test_archive_file.ml` | test program that prints what `Archive_file` reads |
+| `tests/test_archive_file.ml` | test program that prints what `Archive_file` and `Profile` read |
 | `tests/*.expected`        | expected output                                    |
 | `_build/`                 | build output (made by `make`, removed by `make clean`) |
 | `README.rst`              | user documentation                                 |
@@ -100,6 +105,11 @@ by hand before accepting it.
 - `make-fixtures` sets every state file's modification time, in UTC,
   and `run-tests` runs the program with `TZ=UTC`, so the listing's
   times are the same on every run. A new fixture needs a time too.
+- `run-tests` also sets `UNISONLOCALHOSTNAME=central` and
+  `HOME=/home/u`, which the profile fixtures' hashes assume. A test
+  that needs real paths, such as a symbolic link, makes them under
+  its scratch directory and checks with `grep`, since the paths
+  differ from run to run.
 - Also run the program on the real `~/.unison` (read-only) and check
   that every `ar*` file's hash verifies, but don't save that output in
   the repository.

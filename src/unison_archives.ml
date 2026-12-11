@@ -2,7 +2,8 @@
    hosts and roots they are for.  See PLAN.md, Development D1.
 
    Phase D1.3 made the listing, and Phase D1.4 the options -H, --rm and
-   --verify-only. *)
+   --verify-only.  Development D2 names files with no readable archive
+   from the profiles. *)
 
 open Archive_file
 
@@ -21,7 +22,8 @@ let usage =
      set shows this machine's host and root, the roots it syncs with,\n\
      the archive's format and when it was written, and each file's\n\
      size and modification time.  Files with no readable archive are\n\
-     listed last, under \"Unknown\".\n\
+     listed last, under \"Unknown\", with the profiles (*.prf in the\n\
+     directory) whose roots would give their hash, if any do.\n\
      \n\
      -H HOST chooses the sets with a root on HOST: this machine's root or\n\
      the one it syncs with.  Case is ignored, and HOST may be the part of\n\
@@ -134,9 +136,52 @@ type choice = {
   unknown : set list;
   unknown_left_out : int;
       (** Files of sets with no header, left out because -H was given. *)
+  computed : (string, Profile.candidate list) Hashtbl.t;
+      (** For each hash of a set in [unknown], the profiles' candidates
+          that give it (see PLAN.md, D2 Design). *)
+  ar_sets : (string, set) Hashtbl.t;
+      (** The sets with an [ar] file's header, by hash. *)
 }
 
-let choose patterns sets =
+(* The hosts that might be this machine's in a root: [os.ml],
+   [myCanonicalHostName], and the hosts of this root in the headers. *)
+let this_hosts sets =
+  let own =
+    match Sys.getenv_opt "UNISONLOCALHOSTNAME" with
+    | Some h when h <> "" -> h
+    | _ -> Unix.gethostname ()
+  in
+  own
+  :: List.filter_map
+       (fun s -> Option.bind s.header (fun (_, h) -> root_host h.this_root))
+       sets
+
+(* The candidates of every profile in [dir] whose hash is one of
+   [hashes], by hash. *)
+let compute_unknown dir sets hashes =
+  let table = Hashtbl.create 16 in
+  if hashes <> [] then begin
+    let profiles = try Profile.read_dir dir with Sys_error _ -> [] in
+    let known_roots =
+      List.concat_map
+        (fun s -> match s.header with Some (_, h) -> h.roots | None -> [])
+        sets
+    in
+    let this_hosts = this_hosts sets and home = Sys.getenv_opt "HOME" in
+    List.iter
+      (fun p ->
+        List.iter
+          (fun (c : Profile.candidate) ->
+            if List.mem c.hash hashes then
+              Hashtbl.replace table c.hash
+                (Option.value (Hashtbl.find_opt table c.hash) ~default:[]
+                @ [ c ]))
+          (Profile.candidates ~this_hosts ~known_roots ~home p))
+      profiles
+  end;
+  table
+
+let choose dir patterns sets =
   let with_header, without =
     List.partition (fun s -> Option.is_some s.header) sets
   in
@@ -153,14 +198,92 @@ let choose patterns sets =
               | matched -> Some (s, header, matched))
       with_header
   in
-  if patterns = [] then { known; unknown = without; unknown_left_out = 0 }
+  let ar_sets = Hashtbl.create 64 in
+  List.iter
+    (fun s ->
+      match s.header with
+      | Some (source, _) when source.name.kind = Archive ->
+          Hashtbl.replace ar_sets s.set_hash s
+      | Some _ | None -> ())
+    sets;
+  if patterns = [] then
+    {
+      known;
+      unknown = without;
+      unknown_left_out = 0;
+      computed =
+        compute_unknown dir sets (List.map (fun s -> s.set_hash) without);
+      ar_sets;
+    }
   else
     {
       known;
       unknown = [];
       unknown_left_out =
         List.fold_left (fun n s -> n + List.length s.files) 0 without;
+      computed = Hashtbl.create 1;
+      ar_sets;
     }
+
+(* The profiles whose candidates give [hash], as text, with the first
+   of the candidates. *)
+let computed_for c hash =
+  match Hashtbl.find_opt c.computed hash with
+  | None | Some [] -> None
+  | Some (first :: _ as cands) ->
+      let names =
+        List.sort_uniq compare
+          (List.map (fun (cand : Profile.candidate) -> cand.profile) cands)
+      in
+      Some
+        ( Printf.sprintf "%s %s"
+            (if List.length names = 1 then "profile" else "profiles")
+            (String.concat ", " names),
+          first )
+
+(* The lines under an unknown set that a profile names. *)
+let computed_lines c s =
+  match computed_for c s.set_hash with
+  | None -> []
+  | Some (profiles, cand) ->
+      let others =
+        List.filter (fun r -> r <> cand.this_root)
+          (split_roots cand.roots_text)
+      in
+      let first =
+        Printf.sprintf "from %s (computed): %s syncs with %s, format %s"
+          profiles cand.this_root
+          (String.concat ", " (if others = [] then [ cand.this_root ] else others))
+          cand.format
+      in
+      let other_format = if cand.format = "23" then "22" else "23" in
+      let other_hash =
+        archive_hash ~this_root:cand.this_root ~roots:cand.roots_text
+          ~format:other_format
+      in
+      let second =
+        match Hashtbl.find_opt c.ar_sets other_hash with
+        | None -> []
+        | Some o -> (
+            match List.find_opt (fun e -> e.name.kind = Archive) o.files with
+            | None -> []
+            | Some ar ->
+                if cand.format = "23" then
+                  [
+                    Printf.sprintf
+                      "these roots' format 22 archive is %s: Unison still \
+                       reads it, as a sync in format 23 didn't finish"
+                      ar.file;
+                  ]
+                else
+                  [
+                    Printf.sprintf
+                      "these roots' format 23 archive is %s: Unison reads \
+                       that and never this"
+                      ar.file;
+                  ])
+      in
+      first :: second
 
 let left_out_lines n =
   let one = n = 1 in
@@ -191,7 +314,11 @@ let print_listing c =
   if c.unknown <> [] then
     block (fun () ->
         printf "Unknown (no readable archive with this hash)\n";
-        List.iter (fun s -> List.iter (print_file w) s.files) c.unknown);
+        List.iter
+          (fun s ->
+            List.iter (print_file w) s.files;
+            List.iter (printf "    %s\n") (computed_lines c s))
+          c.unknown);
   if c.unknown_left_out > 0 then
     block (fun () ->
         List.iter (printf "%s\n") (left_out_lines c.unknown_left_out))
@@ -247,7 +374,7 @@ let print_rm patterns dir c =
 (* --verify-only *)
 
 (* The problems, one line each: "FILE: problem". *)
-let problems sets =
+let problems c sets =
   List.concat_map
     (fun s ->
       let unreadable =
@@ -272,7 +399,14 @@ let problems sets =
                 match e.contents with
                 | Unrecognised _ -> None
                 | Archive_header _ | Fingerprint_header _ | Lock_file ->
-                    Some (e.file, "there is no readable archive with this hash"))
+                    Some
+                      ( e.file,
+                        "there is no readable archive with this hash"
+                        ^
+                        match computed_for c s.set_hash with
+                        | Some (profiles, _) ->
+                            Printf.sprintf " (from %s, computed)" profiles
+                        | None -> "" ))
               s.files
       in
       List.sort compare (unreadable @ others))
@@ -280,7 +414,7 @@ let problems sets =
 
 let print_problems c =
   let sets = List.map (fun (s, _, _) -> s) c.known @ c.unknown in
-  let found = problems sets in
+  let found = problems c sets in
   List.iter (fun (file, problem) -> printf "%s: %s\n" file problem) found;
   if c.unknown_left_out > 0 then
     List.iter (printf "%s\n") (left_out_lines c.unknown_left_out);
@@ -332,7 +466,7 @@ let () =
   | false -> fail "%s is not a directory" dir
   | exception Sys_error msg -> fail "%s" msg);
   let entries = try read_dir dir with Sys_error msg -> fail "%s" msg in
-  let c = choose !patterns (group entries) in
+  let c = choose dir !patterns (group entries) in
   let unmatched =
     List.filter
       (fun pattern ->

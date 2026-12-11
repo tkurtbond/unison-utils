@@ -219,8 +219,8 @@ Unknown (no readable archive with this hash)
 Do the phases in order: D1.1, D1.2, D1.3, D1.4, then D1.5. Each
 builds on the one before.
 
-All of D1's phases are done (2026-12-11). What is left is D1's open
-questions, and D2 if the user wants it.
+All of D1's phases are done (2026-12-11), and its open questions are
+decided (D1 Decisions).
 
 #### Phase D1.1: The project and the build
 
@@ -518,14 +518,18 @@ The plan:
 - Run on the real `~/.unison` and record here, with the date, how many
   sets and unknown files it found and whether every hash verified.
 
-#### D1 Open questions
+#### D1 Decisions
 
-- Should the program be able to delete the files itself, for example
-  `--delete` asking for confirmation of each set? The plan for now is
-  only to print commands, so the user sees exactly what will go.
-- Is `unison-archives` the right name for the program?
-- Should `-H` also match a root's path (for example `Backup`), or
-  should that be a separate option?
+The user decided D1's open questions on 2026-12-11:
+
+- The program doesn't delete files itself: there is no `--delete`.
+  It only prints `rm` commands (`--rm`), so the user reads exactly
+  what will go before anything does, and the program never changes
+  the directory.
+- The program keeps the name `unison-archives`.
+- `-H` matches host names only, not paths. If choosing by path (for
+  example a local disk pair like `//central//run/media/u/Backup`) is
+  needed later, it will be an enhancement, probably a separate option.
 
 ### Development D2: Naming archive files with no `ar` file
 
@@ -556,12 +560,113 @@ depend on:
   and `rootalias` (`update.ml`, `root2stringOrAlias`);
 - `include` directives in profiles, which can supply the roots.
 
+Checked in the source on 2026-12-11:
+
+- `update.ml`, `storeRootsName`: *roots* is the two roots, each
+  written `//`*host*`/`*path* (a local root with this machine's
+  host), sorted as plain strings (`compare`) and joined with `, `.
+  This root is `//`*host*`/`*path* for the local root
+  (`thisRootsGlobalName`). So both orders of a profile's roots give
+  the same hash, and a pair of local roots gives two hashes, one for
+  each.
+- `ubase/prefs.ml`, `readAFile` and `parseLines`: a profile is read a
+  line at a time. Blank lines and lines starting with `#` are
+  skipped. A line starting `include `, `include? `, `source ` or
+  `source? ` reads another file in the directory in its place
+  (`include` tries *name* and then *name*`.prf`; the `?` forms
+  ignore a missing file). Any other line is *name* `=` *value*, both
+  trimmed. Unison has no guard against an include loop; this program
+  needs one.
+- `clroot.ml`, `parseUri`: a remote root is
+  *protocol*`://`[*user*`@`]*host*[`:`*port*]`/`*path*. A *path*
+  starting with `/` (written `//` after the host) is absolute;
+  otherwise it is relative to the remote home directory.
+- `clroot.ml`, `parseRoot`: in `file://`*host*`/`*path* the `/`
+  after the host is not part of the path, even with no host, so
+  `file:///a` is the relative path `a` and `file:////a` is `/a`.
+  Checked by running Unison 2.53.7 on scratch directories with a
+  scratch `UNISON` on 2026-12-11: `file:///`*abs* failed with "Cannot
+  find canonical name of" *abs* without its leading `/`. The same run
+  confirmed the root format: `//central//`*path*, roots sorted.
+- `update.ml`, `loadArchiveOnRoot` and `removeArchiveOnRoot`: when
+  Unison 2.53 finds no format 23 archive, it reads the format 22 one
+  (`archiveName251`) and writes its fingerprint cache under the format
+  23 name. Only when a sync finishes does it write the format 23
+  archive and delete the format 22 files. So a format 23 `fp` file
+  next to a format 22 `ar` file for the same roots is from a run that
+  didn't finish, and Unison still reads that `ar` file.
+
+A prototype (not kept) on the real `~/.unison` on 2026-12-11 matched
+all four `fp` files with no archive this way: two are format 22 files
+from a profile syncing two local disks (two profiles have those
+roots), and two are format 23 files from a profile whose archives are
+still in format 22, as above. It reproduced 39 of the 47 `ar` files'
+hashes from the profiles; the rest are for roots whose paths don't
+exist on this machine now, so their canonical form can't be found.
+
+#### D2 Decisions
+
+The user decided D2's open questions on 2026-12-11:
+
+- Host names are not worked out as Unison does on the remote machine.
+  The hosts tried are this machine's (`UNISONLOCALHOSTNAME`, else the
+  host name), the host written in the profile, and the hosts in `ar`
+  headers in the directory that it matches (as `-H` matches). That
+  was enough for all four files above.
+- A file that no profile matches stays under "Unknown", as in D1.
+- Profiles are always read; there is no option to turn it off.
+
+#### D2 Design
+
+- The profiles are the `*.prf` files in the directory. Each one's
+  `root` lines are collected, following `include` and `source`. A
+  profile with other than two roots is skipped.
+- Each root gives candidate names:
+  - a local root (a path, or `file://`): the path with symbolic links
+    resolved (`realpath`), and the path as written; a relative path
+    is taken from `$HOME`. Its host is this machine's.
+  - a remote root (`ssh://` or `socket://`): the hosts above; an
+    absolute path as written, or a relative one taken from `$HOME`,
+    or from the path of a root on that host in an `ar` header that
+    ends with it.
+- For every combination, each local root as this root, and formats
+  22 and 23, the hash is computed and looked up among the sets with
+  no readable archive.
+- In the listing, a matched set stays under "Unknown", followed by:
+
+  ```
+      from profile old-leaf9.prf (computed): //central//home/u syncs with //leaf9//home/u, format 23
+  ```
+
+  naming every profile that gives those roots. If the same roots in
+  the other format have an `ar` file, a second line says which,
+  and that Unison still reads it.
+- `--verify-only` adds the profile to the line for each such file.
+- `-H` still leaves these files out: their host is a guess.
+
 #### D2 Order
 
-Do D2 only if the user wants it after D1 is in use, and only after
-D1. If it is done, decide the open questions first.
+Decided on 2026-12-11. D2.1 and D2.2 are done (2026-12-11), and D2
+has no open questions.
 
 #### Phase D2.1: Candidate roots from profiles
+
+Done, 2026-12-11. `src/profile.ml(i)`: `read` and `read_dir` read the
+profiles, `parse_root` parses a root, and `candidates` gives every
+(this root, roots, format, hash) a profile might have, by the rules
+in D2 Design. Differences from the plan:
+
+- An `include` loop is cut off at the file already being read; a test
+  under `timeout` proves it ends (without the guard the test program
+  ran until killed).
+- The hosts of remote roots in `ar` headers are matched one way only
+  (each written form, full and short, as a `-H` pattern against the
+  header's host): the other way gives nothing more, since the short
+  form is among the patterns. A planted change to it failed no test,
+  which is how this was found.
+- `test_archive_file` gained `parse_root` and `candidates` cases in
+  `names`, and a `profiles DIR` command; `tests/profiles.expected`
+  holds the fixtures' profiles' roots.
 
 Read the `.prf` files in the directory, following `include` and
 `source`, and collect each profile's two `root` lines. For each,
@@ -571,16 +676,40 @@ names look like.
 
 #### Phase D2.2: Matching
 
+Done, 2026-12-11. `unison_archives.ml` computes the candidates only
+when there are sets with no header and no `-H`, and adds the "from
+profile" lines under "Unknown" and the profile to `--verify-only`'s
+lines, as in D2 Design. The second line covers both directions: a
+format 23 file next to a format 22 `ar` file ("Unison still reads
+it"), and a format 22 file next to a format 23 one ("Unison reads
+that and never this").
+
+Fixtures (`make-fixtures`) for: a profile through `include` of a file
+named as written, with comments and spaces; two profiles reaching the
+same roots through `include` (trying *name*`.prf`) and `source`; a
+`user@` and `:port` with a host's short form; a relative remote path
+from `$HOME`, and from a header's root; an fp file of each format
+beside an `ar` file of the other; and profiles that give nothing (an
+include loop, one root, three roots, `ftp://`). `run-tests` adds a
+symbolic link relative to `$HOME`, made in its scratch directory.
+The orphan fp file stays unnamed. 55 tests pass.
+
+Planted bugs, each caught: no `realpath` (2 tests failed), roots not
+sorted (4), no `.prf` fallback for `include` (3), relative paths not
+taken from headers (4), only format 23 (4), `user@` kept (4),
+`UNISONLOCALHOSTNAME` ignored (2), the second line dropped (1), and
+no include-loop guard (the test hangs, so it runs under `timeout`).
+
+On the real `~/.unison` (read-only) on 2026-12-11 all four `fp` files
+with no archive were named, as the prototype found, with no hash
+mismatches, and `-H`'s output was unchanged.
+
+The README's example header had its roots unsorted; fixed to
+`storeRootsName`'s order.
+
 For each candidate, compute the hash for formats 22 and 23, and match
 it against the unknown files. Show matches in the listing as "from
 profile *name*", marked as computed rather than read.
-
-#### D2 Open questions
-
-- Is it enough to try the host names already seen in `ar` headers,
-  rather than reproducing `clroot.ml` and remote path canonicalization?
-- Should unmatched files just be listed by date, on the grounds that
-  old orphans are safe to delete anyway?
 
 ## Enhancements
 

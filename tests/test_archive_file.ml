@@ -1,11 +1,13 @@
-(* test_archive_file: exercise Archive_file for tests/run-tests.
+(* test_archive_file: exercise Archive_file and Profile for
+   tests/run-tests.
 
    test_archive_file describe DIR  describe DIR's files in the format of
                                    tests/fixtures.expected
    test_archive_file details DIR   everything read from DIR's state files
    test_archive_file cases DIR     plant odd files in the empty DIR, then
                                    print their details
-   test_archive_file names         names, roots and headers from strings *)
+   test_archive_file names         names, roots and headers from strings
+   test_archive_file profiles DIR  the roots of DIR's profiles *)
 
 open Archive_file
 
@@ -230,12 +232,84 @@ let names () =
   show "no lines" h [];
   show "trailing space in format" h [ line1 ^ " "; line2 ]
 
+(* Profile: parsing roots and making candidates, from strings. *)
+
+let profile_names () =
+  printf "parse_root:\n";
+  List.iter
+    (fun text ->
+      printf "  %-40S %s\n" text
+        (match Profile.parse_root text with
+        | None -> "None"
+        | Some (Profile.Local p) -> Printf.sprintf "Local %S" p
+        | Some (Profile.Remote { host; path }) ->
+            Printf.sprintf "Remote %S %S" host path))
+    [
+      "/home/u"; "  /home/u  "; "src"; "file:////home/u"; "file:///home/u";
+      "file://h/p"; "ssh://leaf1//home/u"; "ssh://leaf1/src";
+      "ssh://u@leaf1//home/u"; "ssh://u.v@w@leaf1//home/u";
+      "ssh://leaf1:2222//home/u"; "ssh://u@leaf1:2222/src"; "ssh://leaf1";
+      "ssh://leaf1/"; "socket://leaf1:5000//home/u"; "ssh://[::1]//home/u";
+      "socket://{/run/u.sock}//home/u"; "rsh://leaf1//home/u";
+      "unison://leaf1//home/u"; "ssh:///home/u"; "ftp://leaf1//home/u";
+      "SSH://leaf1//home/u"; "C:/Users/u";
+    ];
+  printf "candidates:\n";
+  let show label ?(this_hosts = [ "central" ]) ?(known_roots = []) ?home
+      roots =
+    let cands =
+      Profile.candidates ~this_hosts ~known_roots ~home
+        { Profile.file = "p.prf"; roots }
+    in
+    printf "  %s: %d\n" label (List.length cands);
+    List.iter
+      (fun (c : Profile.candidate) ->
+        printf "    %s  %S  %S  %s\n" c.format c.this_root c.roots_text
+          (if c.hash
+              = archive_hash ~this_root:c.this_root ~roots:c.roots_text
+                  ~format:c.format
+           then "hash ok"
+           else "hash WRONG"))
+      cands
+  in
+  show "local and remote" [ "/home/u"; "ssh://leaf1//home/u/" ];
+  show "remote first, two hosts here" ~this_hosts:[ "central"; "Central" ]
+    [ "ssh://leaf1//home/u"; "/home/u" ];
+  show "two local roots" [ "/a"; "/b/" ];
+  show "a short host and a known long one"
+    ~known_roots:[ "//leaf3.example.org//x"; "//leaf30//x" ]
+    [ "/home/u"; "ssh://leaf3//home/u" ];
+  show "a long host and a known short one" ~known_roots:[ "//leaf3//x" ]
+    [ "/home/u"; "ssh://leaf3.example.org//home/u" ];
+  show "relative paths with a home and a known root" ~home:"/home/u"
+    ~known_roots:[ "//leaf1//srv/u/src"; "//leaf1//srv/u/xsrc"; "//leaf2//srv/u/src" ]
+    [ "src"; "ssh://leaf1/src" ];
+  show "relative paths without a home" [ "src"; "ssh://leaf1/src" ];
+  show "two remote roots" [ "ssh://a//p"; "ssh://b//p" ];
+  show "one root" [ "/home/u" ];
+  show "three roots" [ "/a"; "/b"; "/c" ];
+  show "an unknown protocol" [ "/home/u"; "ftp://leaf1//home/u" ]
+
+(* profiles: the roots of each profile in the directory. *)
+
+let profiles dir =
+  List.iter
+    (fun (p : Profile.t) ->
+      printf "%s:%s\n" p.file
+        (String.concat "" (List.map (Printf.sprintf " %S") p.roots)))
+    (Profile.read_dir dir)
+
 let () =
   match Array.to_list Sys.argv |> List.tl with
   | [ "describe"; dir ] -> describe dir
   | [ "details"; dir ] -> details dir
   | [ "cases"; dir ] -> cases dir
-  | [ "names" ] -> names ()
+  | [ "names" ] ->
+      names ();
+      profile_names ()
+  | [ "profiles"; dir ] -> profiles dir
   | _ ->
-      prerr_endline "usage: test_archive_file (describe DIR | details DIR | cases DIR | names)";
+      prerr_endline
+        "usage: test_archive_file (describe DIR | details DIR | cases DIR | \
+         names | profiles DIR)";
       exit 2

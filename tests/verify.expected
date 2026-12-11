@@ -1,4 +1,12 @@
 tma30ab671facad1ac65491293b48ae88d: there is no readable ar file with this hash
 ar02797d5fed113cb4eebeb9d869af8150: hash MISMATCH: these roots give 95b2f4648e516d13a702e03289263d1f, so Unison never reads this ar
+fp087b9440a67ab745460baca610dc6fcf: there is no readable archive with this hash (from profile leaf12.prf, computed)
+fp0e9cf57421b797a624b8764101ba8194: there is no readable archive with this hash (from profile leaf3-docs.prf, computed)
 fp2bc37d697697a8d9f60ec51aa1b2ad7b: there is no readable archive with this hash
+fp303a60aa0c03f96a773b89c681cb3a4f: there is no readable archive with this hash (from profile leaf2.prf, computed)
+fp4e07ed1ccee998d5b6c9a50566f8bd1c: there is no readable archive with this hash (from profile leaf11.prf, computed)
+fp7a03f51f5d57bbf0fddcc5f6e3646991: there is no readable archive with this hash (from profiles disk-common.prf, disk-copy.prf, disk.prf, computed)
+fpa72aff7b4568a41c9f448cc8060c48a6: there is no readable archive with this hash (from profile old-leaf9.prf, computed)
+lka72aff7b4568a41c9f448cc8060c48a6: there is no readable archive with this hash (from profile old-leaf9.prf, computed)
 arf03b88f79dd22690ba345dfb9d68b46c: there is no second line
+fpff5212520eeac2b0f6d75d279f6c5bc4: there is no readable archive with this hash (from profile default.prf, computed)

@@ -152,17 +152,67 @@ under "Unknown"::
 
    Unknown (no readable archive with this hash)
      fp2bc37d697697a8d9f60ec51aa1b2ad7b        58  2024-01-04 20:55
+     fpa72aff7b4568a41c9f448cc8060c48a6        58  2026-09-01 08:00
+     lka72aff7b4568a41c9f448cc8060c48a6         0  2026-09-01 08:00
+       from profile old-leaf9.prf (computed): //central//home/u syncs with //leaf9//home/u, format 23
+     fp303a60aa0c03f96a773b89c681cb3a4f        58  2026-11-30 09:00
+       from profile leaf2.prf (computed): //central//home/u syncs with //leaf2//home/u, format 23
+       these roots' format 22 archive is arf389d5419c7517d9cb5c8929836b68c1: Unison still reads it, as a sync in format 23 didn't finish
      arf03b88f79dd22690ba345dfb9d68b46c        25  2025-02-03 04:05
        problem: there is no second line
 
 The host and roots are in the archive only, so for an ``fp`` file
-with no archive they can't be known. Usually it is left over from a
+with no archive they can't be read. Usually it is left over from a
 profile that is no longer used, or from an archive that was deleted
-on its own. With ``-H`` these files are left out, with a note saying
-how many.
+on its own. ``unison-archives`` tries to name such files from the
+profiles: see `Naming files from the profiles`_. A "from profile"
+line follows the files of a set it names, giving the profile, or
+every profile, whose roots give that hash. It is marked "(computed)"
+because it is worked out, not read.
 
-Other files in the directory, such as profiles (``*.prf``) and
-``unison.log``, are ignored.
+Unison 2.53 still reads a format 22 archive, written by Unison 2.51
+or earlier, while it has no format 23 one, and it writes its
+fingerprint cache under the format 23 name. So a format 23 ``fp``
+file next to a format 22 ``ar`` file for the same roots means a sync
+didn't finish, and the ``ar`` file is still in use. The second line
+in the example says so. The other way round, a format 22 file next
+to a format 23 archive is never read.
+
+With ``-H`` the files under "Unknown" are left out, with a note
+saying how many: their hosts come only from the profiles, if at all.
+
+Other files in the directory, such as ``unison.log``, are ignored.
+
+
+Naming files from the profiles
+------------------------------
+
+To name a file under "Unknown", ``unison-archives`` reads every
+profile (``*.prf``) in the directory, and for each one with two
+``root`` lines it computes the hashes Unison could have given its
+archives (see `How the files are named`_), looking for the file's
+hash. It follows ``include``, ``include?``, ``source`` and
+``source?`` lines as Unison does.
+
+The hash depends on how Unison wrote the roots, which can't always be
+known on this machine, so several forms of each root are tried:
+
+- a local root (a path, or ``file://``) on this machine's host:
+  ``$UNISONLOCALHOSTNAME`` if it is set, otherwise the host name, and
+  also the host of each archive's own root in the directory. The
+  path is tried with symbolic links resolved, as Unison does, and as
+  written. A relative path is taken from ``$HOME``.
+- a remote root (``ssh://`` or ``socket://``) on the host as written,
+  the part of it before its first dot, and each host in the
+  directory's archives that either of those names, as ``-H`` would.
+  A relative path is taken from ``$HOME``, and from the path of each
+  root on that host in the archives that ends with it.
+
+Each local root is tried as this machine's root, in formats 22 and
+23. A file that none of these give stays without a name: for
+example, if a root's path no longer exists on this machine and it
+went through a symbolic link, or the other machine's home directory
+is somewhere else.
 
 
 Deleting a host's files: ``--rm``
@@ -202,7 +252,8 @@ are:
 - an archive whose name isn't the hash of its roots;
 - a set with no readable ``ar`` file (its header came from a ``tm``
   or ``sc`` file);
-- a file with no readable archive with its hash;
+- a file with no readable archive with its hash, followed by
+  ``(from profile NAME, computed)`` if a profile names it;
 - a file that couldn't be read.
 
 The exit status is 1 if there are any problems, so it can be used in
@@ -266,7 +317,7 @@ Unison 2.53.7 names a set's files by the MD5 hash, in hexadecimal, of
    *thisRoot*\ ``;``\ *roots*\ ``;``\ *format*
 
 where *thisRoot* is this machine's root, *roots* is both roots of the
-sync, in Unison's canonical order, joined with ``,`` and a space, and
+sync, sorted as plain text and joined with ``,`` and a space, and
 *format* is 23 (22 for archives written by Unison 2.51 and earlier).
 A root is written ``//``\ *host*\ ``/``\ *path*, so
 ``//leaf1//home/u`` is ``/home/u`` on ``leaf1``. The host is the
@@ -277,7 +328,7 @@ An archive starts with three lines of text, which is all
 ``unison-archives`` reads::
 
    Unison archive format 23
-   Archive for root //leaf1//home/u synchronizing roots //leaf1//home/u, //central//home/u
+   Archive for root //leaf1//home/u synchronizing roots //central//home/u, //leaf1//home/u
    Written at 2026-12-01 at 10:00:01 - case sensitive mode
 
 The program reads *thisRoot* and *roots* from the second line,

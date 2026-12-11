@@ -28,6 +28,16 @@ ar506101462cb2b99e401ca0b2710e3f77
   written "Written at 2026-11-15 at 18:45:00 - case sensitive mode"
   feature "Sync: ACL"
   feature "Sync: xattr"
+ar7456a9716b05366087ef87d4fe42e418
+  kind ar, hash 7456a9716b05366087ef87d4fe42e418, 235 bytes
+  archive format 23, hash matches
+  this root "//central//home/u/notes": host central, path "/home/u/notes"
+  roots as written "//central//home/u/notes, //leaf12//srv/u/notes"
+  root "//central//home/u/notes": host central, path "/home/u/notes"
+  root "//leaf12//srv/u/notes": host leaf12, path "/srv/u/notes"
+  written "Written at 2026-11-22 at 12:00:00 - case sensitive mode"
+  feature "Sync: ACL"
+  feature "Sync: xattr"
 ar7c9cedfa2579ee99cb7511a51d2f5004
   kind ar, hash 7c9cedfa2579ee99cb7511a51d2f5004, 215 bytes
   archive format 23, hash matches
@@ -107,20 +117,38 @@ arf389d5419c7517d9cb5c8929836b68c1
   root "//central//home/u": host central, path "/home/u"
   root "//leaf2//home/u": host leaf2, path "/home/u"
   written "Written at 2023-06-02 at 09:30:00 - case sensitive mode"
+fp087b9440a67ab745460baca610dc6fcf
+  kind fp, hash 087b9440a67ab745460baca610dc6fcf, 58 bytes
+  fingerprint cache format 3
+fp0e9cf57421b797a624b8764101ba8194
+  kind fp, hash 0e9cf57421b797a624b8764101ba8194, 58 bytes
+  fingerprint cache format 3
 fp28ba32e22b9a64429257ec160b5a3823
   kind fp, hash 28ba32e22b9a64429257ec160b5a3823, 58 bytes
   fingerprint cache format 3
 fp2bc37d697697a8d9f60ec51aa1b2ad7b
   kind fp, hash 2bc37d697697a8d9f60ec51aa1b2ad7b, 58 bytes
   fingerprint cache format 3
+fp303a60aa0c03f96a773b89c681cb3a4f
+  kind fp, hash 303a60aa0c03f96a773b89c681cb3a4f, 58 bytes
+  fingerprint cache format 3
+fp4e07ed1ccee998d5b6c9a50566f8bd1c
+  kind fp, hash 4e07ed1ccee998d5b6c9a50566f8bd1c, 58 bytes
+  fingerprint cache format 3
 fp506101462cb2b99e401ca0b2710e3f77
   kind fp, hash 506101462cb2b99e401ca0b2710e3f77, 58 bytes
   fingerprint cache format 3
+fp7a03f51f5d57bbf0fddcc5f6e3646991
+  kind fp, hash 7a03f51f5d57bbf0fddcc5f6e3646991, 58 bytes
+  fingerprint cache format 2
 fp992601c248cce23e7196a07ade5bbda1
   kind fp, hash 992601c248cce23e7196a07ade5bbda1, 58 bytes
   fingerprint cache format 3
 fp9aedd265519eaaa97873bb4190829599
   kind fp, hash 9aedd265519eaaa97873bb4190829599, 58 bytes
+  fingerprint cache format 3
+fpa72aff7b4568a41c9f448cc8060c48a6
+  kind fp, hash a72aff7b4568a41c9f448cc8060c48a6, 58 bytes
   fingerprint cache format 3
 fpac5ebccf1269c8a601320991dc8e946b
   kind fp, hash ac5ebccf1269c8a601320991dc8e946b, 58 bytes
@@ -131,11 +159,17 @@ fpd3e84c2fa69029710261edc531e47e22
 fpf389d5419c7517d9cb5c8929836b68c1
   kind fp, hash f389d5419c7517d9cb5c8929836b68c1, 58 bytes
   fingerprint cache format 2
+fpff5212520eeac2b0f6d75d279f6c5bc4
+  kind fp, hash ff5212520eeac2b0f6d75d279f6c5bc4, 58 bytes
+  fingerprint cache format 2
 lk992601c248cce23e7196a07ade5bbda1
   kind lk, hash 992601c248cce23e7196a07ade5bbda1, 0 bytes
   lock
 lk992601c248cce23e7196a07ade5bbda112345
   kind lk, hash 992601c248cce23e7196a07ade5bbda1, pid 12345, 0 bytes
+  lock
+lka72aff7b4568a41c9f448cc8060c48a6
+  kind lk, hash a72aff7b4568a41c9f448cc8060c48a6, 0 bytes
   lock
 tma30ab671facad1ac65491293b48ae88d
   kind tm, hash a30ab671facad1ac65491293b48ae88d, 217 bytes

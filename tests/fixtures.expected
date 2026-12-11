@@ -3,6 +3,7 @@ ar02797d5fed113cb4eebeb9d869af8150	format 23, hash MISMATCH, //central//home/u
 ar141A8CAA1FFA22FD3024851708732846	other
 ar28ba32e22b9a64429257ec160b5a3823	format 23, hash ok, //leaf6//home/u/x synchronizing roots y
 ar506101462cb2b99e401ca0b2710e3f77	format 23, hash ok, //central//home/u
+ar7456a9716b05366087ef87d4fe42e418	format 23, hash ok, //central//home/u/notes
 ar7c9cedfa2579ee99cb7511a51d2f5004	format 23, hash ok, //Leaf8//home/u
 ar992601c248cce23e7196a07ade5bbda1	format 23, hash ok, //leaf1//home/u
 ar9aedd265519eaaa97873bb4190829599	format 23, hash ok, //central//run/media/u/Disk/uhome
@@ -14,15 +15,38 @@ arf03b88f79dd22690ba345dfb9d68b46c	no archive header
 arf389d5419c7517d9cb5c8929836b68c1	format 22, hash ok, //central//home/u
 backup	directory
 default.prf	other
+disk-common.prf	other
+disk-copy.prf	other
+disk-roots	other
+disk.prf	other
+fp087b9440a67ab745460baca610dc6fcf	Unison fingerprint cache format 3
+fp0e9cf57421b797a624b8764101ba8194	Unison fingerprint cache format 3
 fp28ba32e22b9a64429257ec160b5a3823	Unison fingerprint cache format 3
 fp2bc37d697697a8d9f60ec51aa1b2ad7b	Unison fingerprint cache format 3
+fp303a60aa0c03f96a773b89c681cb3a4f	Unison fingerprint cache format 3
+fp4e07ed1ccee998d5b6c9a50566f8bd1c	Unison fingerprint cache format 3
 fp506101462cb2b99e401ca0b2710e3f77	Unison fingerprint cache format 3
+fp7a03f51f5d57bbf0fddcc5f6e3646991	Unison fingerprint cache format 2
 fp992601c248cce23e7196a07ade5bbda1	Unison fingerprint cache format 3
 fp9aedd265519eaaa97873bb4190829599	Unison fingerprint cache format 3
+fpa72aff7b4568a41c9f448cc8060c48a6	Unison fingerprint cache format 3
 fpac5ebccf1269c8a601320991dc8e946b	Unison fingerprint cache format 3
 fpd3e84c2fa69029710261edc531e47e22	Unison fingerprint cache format 2
 fpf389d5419c7517d9cb5c8929836b68c1	Unison fingerprint cache format 2
+fpff5212520eeac2b0f6d75d279f6c5bc4	Unison fingerprint cache format 2
+ftp.prf	other
+leaf11.prf	other
+leaf12.prf	other
+leaf2.prf	other
+leaf3-docs.prf	other
+leaf9-roots	other
 lk992601c248cce23e7196a07ade5bbda1	lock, 0 bytes
 lk992601c248cce23e7196a07ade5bbda112345	lock, 0 bytes
+lka72aff7b4568a41c9f448cc8060c48a6	lock, 0 bytes
+loop-a.prf	other
+loop-b.prf	other
+old-leaf9.prf	other
+one-root.prf	other
+three-roots.prf	other
 tma30ab671facad1ac65491293b48ae88d	format 23, hash ok, //central//home/u
 unison.log	other

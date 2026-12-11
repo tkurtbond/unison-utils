@@ -71,15 +71,23 @@ archive () {
     printf '%s\n' "$h"
 }
 
-# fingerprint HASH FORMAT: an fp file (fpcache.ml, init), with the time
-# of the ar file with the same hash if there is one.
+# fingerprint HASH FORMAT [TIME]: an fp file (fpcache.ml, init), with the
+# time of the ar file with the same hash if there is one, else TIME.
 fingerprint () {
     { printf 'Unison fingerprint cache format %s\n' "$2"; trailer; } > "$dir/fp$1"
     if [ -e "$dir/ar$1" ]; then
         same_time "fp$1" "ar$1"
     else
-        stamp "fp$1" '2024-01-04 at 20:55:00'
+        stamp "fp$1" "${3:-2024-01-04 at 20:55:00}"
     fi
+}
+
+# profile FILE LINE...: a profile, or a file a profile includes, holding
+# the lines.  Profiles aren't state files, so their times don't matter.
+profile () {
+    local file=$1
+    shift
+    printf '%s\n' "$@" > "$dir/$file"
 }
 
 # A star: central syncs with leaf1 and leaf2.  Each pair has an archive on
@@ -136,8 +144,77 @@ archive ar 23 alias "$roots" '2026-12-04 at 09:00:00' > /dev/null
 roots='//central//home/u, //leaf4//home/u'
 archive tm 23 //central//home/u "$roots" '2026-12-05 at 08:00:00' > /dev/null
 
-# A fingerprint cache whose archive is gone.
+# A fingerprint cache whose archive is gone, which no profile gives.
 fingerprint "$(md5 'orphan fingerprint cache')" 3
+
+## Files with no archive that a profile names (PLAN.md, Development D2).
+## The tests run with UNISONLOCALHOSTNAME=central and HOME=/home/u.
+
+# leaf9 was reinstalled and its archives deleted, but central's fp file
+# and lock are left.  The profile's roots come through an include of a
+# file named as written, with comments, blank lines and spaces around
+# "=", and an optional include of a file that isn't there.
+profile old-leaf9.prf '# leaf9, before it was reinstalled' '' \
+    'include leaf9-roots' 'include? no-such-file' 'batch = true'
+profile leaf9-roots '  root   =   /home/u  ' 'root=ssh://leaf9//home/u/'
+h=$(archive_hash //central//home/u '//central//home/u, //leaf9//home/u' 23)
+fingerprint "$h" 3 '2026-09-01 at 08:00:00'
+: > "$dir/lk$h"
+stamp "lk$h" '2026-09-01 at 08:00:00'
+
+# Two profiles with the same two local roots (one with a trailing /),
+# read through "include" (trying NAME.prf) and "source".  Each root gives
+# its own archive; only the second root's format 22 fp file is left.
+profile disk.prf 'include disk-common'
+profile disk-common.prf 'source disk-roots'
+profile disk-copy.prf 'source disk-roots'
+profile disk-roots 'root = /run/media/u/Backup/music/' 'root = file:////home/u/music'
+fingerprint "$(archive_hash //central//run/media/u/Backup/music \
+    '//central//home/u/music, //central//run/media/u/Backup/music' 22)" 2 \
+    '2022-05-06 at 07:08:09'
+
+# A user and a port, and the short form of a host seen in an ar header.
+profile leaf3-docs.prf 'root = /home/u/docs' 'root = ssh://u@leaf3:2222//home/u/docs'
+fingerprint "$(archive_hash //central//home/u/docs \
+    '//central//home/u/docs, //leaf3.example.org//home/u/docs' 23)" 3 \
+    '2026-11-20 at 12:00:00'
+
+# A remote path relative to the remote home, taken from $HOME.
+profile leaf11.prf 'root = ssh://leaf11/src' 'root = src'
+fingerprint "$(archive_hash //central//home/u/src \
+    '//central//home/u/src, //leaf11//home/u/src' 23)" 3 \
+    '2026-11-21 at 12:00:00'
+
+# A remote path relative to a home that isn't $HOME, taken from an ar
+# header with a root on that host ending in the same path.
+roots='//central//home/u/notes, //leaf12//srv/u/notes'
+archive ar 23 //central//home/u/notes "$roots" '2026-11-22 at 12:00:00' > /dev/null
+profile leaf12.prf 'root = /home/u/work' 'root = ssh://leaf12/notes'
+fingerprint "$(archive_hash //central//home/u/work \
+    '//central//home/u/work, //leaf12//srv/u/notes' 23)" 3 \
+    '2026-11-22 at 12:30:00'
+
+# A format 23 fp file next to leaf2's format 22 archive (leaf2's pair,
+# above): Unison 2.53 read the format 22 archive, and the sync that
+# would have replaced it didn't finish (update.ml, loadArchiveOnRoot).
+# The profile gives the roots in the other order.
+profile leaf2.prf 'root = ssh://leaf2//home/u' 'root = /home/u'
+fingerprint "$(archive_hash //central//home/u '//central//home/u, //leaf2//home/u' 23)" 3 \
+    '2026-11-30 at 09:00:00'
+
+# A format 22 fp file left after leaf1's pair moved to format 23, from
+# default.prf (below): Unison reads only the format 23 archive.
+fingerprint "$(archive_hash //central//home/u '//central//home/u, //leaf1//home/u' 22)" 2 \
+    '2023-01-02 at 03:04:05'
+
+# Profiles that match nothing: an include loop (which must end; Unison
+# doesn't guard against one), one root, three roots, and a protocol
+# Unison doesn't know.
+profile loop-a.prf 'include loop-b' 'root = /home/u/loop'
+profile loop-b.prf 'include loop-a' 'root = ssh://leaf10//home/u/loop'
+profile one-root.prf 'root = /home/u'
+profile three-roots.prf 'root = /home/u' 'root = ssh://leaf1//home/u' 'root = ssh://leaf2//home/u'
+profile ftp.prf 'root = /home/u' 'root = ftp://leaf1//home/u'
 
 # An archive whose name doesn't match its header.
 write_archive "ar$(md5 'wrong name')" 23 //central//home/u \

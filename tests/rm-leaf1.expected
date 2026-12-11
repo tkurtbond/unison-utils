@@ -15,5 +15,5 @@ rm -- 'FIXTURES/fp992601c248cce23e7196a07ade5bbda1'
 rm -- 'FIXTURES/lk992601c248cce23e7196a07ade5bbda1'
 rm -- 'FIXTURES/lk992601c248cce23e7196a07ade5bbda112345'
 
-# 2 files with no readable archive are left out: -H can't choose them.
+# 10 files with no readable archive are left out: -H can't choose them.
 # List without -H to see them.
