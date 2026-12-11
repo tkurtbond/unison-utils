@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# make-fixtures DIR: fill the empty directory DIR with made-up Unison
+# state files for testing unison-archives.  See PLAN.md, Phase D1.1.
+#
+# Archive names are computed as Unison 2.53.7 computes them
+# (update.ml, archiveHash): "ar" plus the MD5, in hexadecimal, of
+# "thisRoot;roots;format".  The hosts (central, leaf1, ...) are made up.
+
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+    echo "usage: make-fixtures DIR" >&2
+    exit 2
+fi
+dir=$1
+if [ ! -d "$dir" ]; then
+    echo "make-fixtures: $dir is not a directory" >&2
+    exit 2
+fi
+if [ -n "$(ls -A -- "$dir")" ]; then
+    echo "make-fixtures: $dir is not empty" >&2
+    exit 2
+fi
+
+md5 () { printf '%s' "$1" | md5sum | cut -c1-32; }
+
+# The hash Unison gives an archive for THISROOT syncing ROOTS in FORMAT.
+archive_hash () { md5 "$1;$2;$3"; }
+
+# Bytes standing in for the marshalled archive after the header.  They
+# include a newline and NULs, so a reader that goes past line 3 sees them.
+trailer () { printf '\000\000\000\000\000\217Bs\n\001\377\001i\001\a.abclrc\000\n'; }
+
+# The third header line.  Format 23 adds the features after a 0x1E byte;
+# format 22 has none (update.ml, storeArchiveLocal, and real archives).
+written_line () {
+    if [ "$1" = 23 ]; then
+        printf 'Written at %s - case sensitive mode\036Sync: ACL\036Sync: xattr\n' "$2"
+    else
+        printf 'Written at %s - case sensitive mode\n' "$2"
+    fi
+}
+
+# stamp FILE TIME: set FILE's modification time to TIME, like
+# "2026-12-01 at 10:00:00", in UTC, so that the listing's times don't
+# depend on when the fixtures were made.  run-tests runs the program
+# with TZ=UTC.
+stamp () { touch -h -d "${2/ at / } UTC" -- "$dir/$1"; }
+
+# same_time FILE REFERENCE: give FILE the modification time of REFERENCE.
+same_time () { touch -h -r "$dir/$2" -- "$dir/$1"; }
+
+# write_archive FILE FORMAT THISROOT ROOTS WRITTEN: the file is stamped
+# with the time it says it was written.
+write_archive () {
+    {
+        printf 'Unison archive format %s\n' "$2"
+        printf 'Archive for root %s synchronizing roots %s\n' "$3" "$4"
+        written_line "$2" "$5"
+        trailer
+    } > "$dir/$1"
+    stamp "$1" "$5"
+}
+
+# archive PREFIX FORMAT THISROOT ROOTS WRITTEN: an ar, tm or sc file,
+# named by its header.  Prints the hash.
+archive () {
+    local h
+    h=$(archive_hash "$3" "$4" "$2")
+    write_archive "$1$h" "$2" "$3" "$4" "$5"
+    printf '%s\n' "$h"
+}
+
+# fingerprint HASH FORMAT: an fp file (fpcache.ml, init), with the time
+# of the ar file with the same hash if there is one.
+fingerprint () {
+    { printf 'Unison fingerprint cache format %s\n' "$2"; trailer; } > "$dir/fp$1"
+    if [ -e "$dir/ar$1" ]; then
+        same_time "fp$1" "ar$1"
+    else
+        stamp "fp$1" '2024-01-04 at 20:55:00'
+    fi
+}
+
+# A star: central syncs with leaf1 and leaf2.  Each pair has an archive on
+# each side, with the same roots and different hashes.
+roots='//central//home/u, //leaf1//home/u'
+h=$(archive ar 23 //central//home/u "$roots" '2026-12-01 at 10:00:00')
+fingerprint "$h" 3
+h=$(archive ar 23 //leaf1//home/u "$roots" '2026-12-01 at 10:00:01')
+fingerprint "$h" 3
+# A lock left behind, under both of the names lock.ml uses.
+: > "$dir/lk$h"
+: > "$dir/lk${h}12345"
+same_time "lk$h" "ar$h"
+same_time "lk${h}12345" "ar$h"
+
+# leaf2's pair was last synced by Unison 2.51 (format 22).
+roots='//central//home/u, //leaf2//home/u'
+h=$(archive ar 22 //central//home/u "$roots" '2023-06-02 at 09:30:00')
+fingerprint "$h" 2
+h=$(archive ar 22 //leaf2//home/u "$roots" '2023-06-02 at 09:30:02')
+fingerprint "$h" 2
+
+# A host with a domain.
+roots='//central//home/u, //leaf3.example.org//home/u'
+h=$(archive ar 23 //central//home/u "$roots" '2026-11-15 at 18:45:00')
+fingerprint "$h" 3
+
+# A local disk pair on central, where the disk's root sorts second.
+roots='//central//home/u, //central//run/media/u/Disk/uhome'
+h=$(archive ar 23 //central//run/media/u/Disk/uhome "$roots" '2026-10-03 at 12:00:00')
+fingerprint "$h" 3
+
+# A path holding the text that separates this root from the roots in the
+# header, so that only the second place it occurs gives the right hash.
+roots='//central//home/u, //leaf6//home/u/x synchronizing roots y'
+h=$(archive ar 23 '//leaf6//home/u/x synchronizing roots y' "$roots" '2026-12-02 at 11:00:00')
+fingerprint "$h" 3
+
+# A path holding ", ", which also separates the roots.
+roots='//central//home/u/a, b, //leaf7//home/u'
+archive ar 23 '//central//home/u/a, b' "$roots" '2026-12-03 at 11:00:00' > /dev/null
+
+# A host name in mixed case, as gethostname can give.  It sorts among
+# the others only when case is ignored: "//Leaf8" sorts before
+# "//central" as plain text.
+roots='//Leaf8//home/u, //central//home/u'
+archive ar 23 //Leaf8//home/u "$roots" '2026-12-04 at 10:00:00' > /dev/null
+
+# A root with no host, as a rootalias preference can give.
+roots='//central//home/u, alias'
+archive ar 23 alias "$roots" '2026-12-04 at 09:00:00' > /dev/null
+
+# A new archive left by a crash during commit, with no ar file.
+roots='//central//home/u, //leaf4//home/u'
+archive tm 23 //central//home/u "$roots" '2026-12-05 at 08:00:00' > /dev/null
+
+# A fingerprint cache whose archive is gone.
+fingerprint "$(md5 'orphan fingerprint cache')" 3
+
+# An archive whose name doesn't match its header.
+write_archive "ar$(md5 'wrong name')" 23 //central//home/u \
+    '//central//home/u, //leaf5//home/u' '2026-12-06 at 07:00:00'
+
+# An archive with a damaged header: only the first line.
+{ printf 'Unison archive format 23\n'; } > "$dir/ar$(md5 'damaged header')"
+stamp "ar$(md5 'damaged header')" '2025-02-03 at 04:05:06'
+
+# Files that aren't state files.
+printf 'root = /home/u\nroot = ssh://leaf1//home/u\n' > "$dir/default.prf"
+printf 'Synchronization complete\n' > "$dir/unison.log"
+mkdir "$dir/backup"
+# Names that look like state files but aren't: too short, and upper case.
+: > "$dir/ar0123"
+: > "$dir/ar$(md5 'upper case' | tr a-f A-F)"

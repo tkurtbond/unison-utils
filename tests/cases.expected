@@ -1,0 +1,75 @@
+ar2ef0a96ddfaf174b5f4f052b347966c5
+  kind ar, hash 2ef0a96ddfaf174b5f4f052b347966c5, 43 bytes
+  unrecognised: the second line "Archive of //a//p" doesn't start with "Archive for root "
+ar39764087aef30c8ae0b326ea732769fa
+  kind ar, hash 39764087aef30c8ae0b326ea732769fa, 130 bytes
+  archive format 24, hash matches
+  this root "//c//p": host c, path "/p"
+  roots as written "//c//p, //d//p"
+  root "//c//p": host c, path "/p"
+  root "//d//p": host d, path "/p"
+  written "Written at then - case insensitive mode"
+  feature "F1"
+ar4930128e58930768b1c1c75026ebc649
+  kind ar, hash 4930128e58930768b1c1c75026ebc649, 7 bytes
+  unrecognised: it is a symbolic link to nothing
+ar5f8f22b8cdbaeee8cf857673a9b6ba20
+  kind ar, hash 5f8f22b8cdbaeee8cf857673a9b6ba20, 0 bytes
+  unrecognised: it is a directory
+ar6b80d6b83c4de3d9f5789ee28b414220
+  kind ar, hash 6b80d6b83c4de3d9f5789ee28b414220, 65615 bytes
+  unrecognised: line 2 is longer than 65536 bytes
+ara2e4822a98337283e39f7b60acf85ec9
+  kind ar, hash a2e4822a98337283e39f7b60acf85ec9, 0 bytes
+  unrecognised: the file is empty
+arc27a659dfa07fce40b066b6b8299cc01
+  kind ar, hash c27a659dfa07fce40b066b6b8299cc01, 25 bytes
+  unrecognised: Permission denied
+arc87ab8d3bcc9bb8fb6d4ba87f42e269c
+  kind ar, hash c87ab8d3bcc9bb8fb6d4ba87f42e269c, 60 bytes
+  unrecognised: the second line "Archive for root //a//p and //b//p" has no " synchronizing roots "
+arc9a3951f3d935f9f1733b64fafac2f20
+  kind ar, hash c9a3951f3d935f9f1733b64fafac2f20, 83 bytes
+  unrecognised: the first line "Unison archive format x" has no format number
+arcbd5c69d7cc5e2957a41150a900f6836
+  kind ar, hash cbd5c69d7cc5e2957a41150a900f6836, 65727 bytes
+  archive format 23, hash matches
+  this root "//a//p": host a, path "/p"
+  roots as written "//a//p, //b//ppppppppppppppppppppppppppp"..."pppppppppppppppppppp" (113 bytes)
+  root "//a//p": host a, path "/p"
+  root "//b//ppppppppppppppppppppppppppppppppppp"..."pppppppppppppppppppp" (105 bytes): host b, path "/ppppppppppppppppppppppppppppppppppppppp"..."pppppppppppppppppppp" (101 bytes)
+  written "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"..."wwwwwwwwwwwwwwwwwwww" (65536 bytes)
+ardaabaf52aa063692f4e815b0fa8ef806
+  kind ar, hash daabaf52aa063692f4e815b0fa8ef806, 65622 bytes
+  archive format 23, hash MISMATCH: the header gives 5ac0c466d1101daf19707a8c2e3be1e1
+  this root "//a//p": host a, path "/p"
+  roots as written "//a//p, //b//p"
+  root "//a//p": host a, path "/p"
+  root "//b//p": host b, path "/p"
+  written (no third line)
+are157643d05e1e5b238fdee5486f1f16f
+  kind ar, hash e157643d05e1e5b238fdee5486f1f16f, 21 bytes
+  unrecognised: the first line "#!/bin/sh" isn't "Unison archive format N"
+fp04326bef75efa8e38e86cb554fd0228b
+  kind fp, hash 04326bef75efa8e38e86cb554fd0228b, 33 bytes
+  fingerprint cache format 3
+fp22912e2c6d74ccf136f23e8f380d0619
+  kind fp, hash 22912e2c6d74ccf136f23e8f380d0619, 0 bytes
+  unrecognised: the file is empty
+fpb84edee8228de38c7e414d02f5c4ed17
+  kind fp, hash b84edee8228de38c7e414d02f5c4ed17, 25 bytes
+  unrecognised: the first line "Unison archive format 23" isn't "Unison fingerprint cache format N"
+lkdce7c4174ce9323904a934a486c412884242
+  kind lk, hash dce7c4174ce9323904a934a486c41288, pid 4242, 0 bytes
+  lock
+sc597d1b3b3ae65349f478901030bff27a
+  kind sc, hash 597d1b3b3ae65349f478901030bff27a, 83 bytes
+  archive format 23, hash matches
+  this root "//b//p": host b, path "/p"
+  roots as written "//a//p, //b//p"
+  root "//a//p": host a, path "/p"
+  root "//b//p": host b, path "/p"
+  written (no third line)
+tmcf54937a2330ac17aa523bf7130911a3
+  kind tm, hash cf54937a2330ac17aa523bf7130911a3, 0 bytes
+  unrecognised: it is not a regular file

@@ -1,0 +1,28 @@
+ar0123	other
+ar02797d5fed113cb4eebeb9d869af8150	format 23, hash MISMATCH, //central//home/u
+ar141A8CAA1FFA22FD3024851708732846	other
+ar28ba32e22b9a64429257ec160b5a3823	format 23, hash ok, //leaf6//home/u/x synchronizing roots y
+ar506101462cb2b99e401ca0b2710e3f77	format 23, hash ok, //central//home/u
+ar7c9cedfa2579ee99cb7511a51d2f5004	format 23, hash ok, //Leaf8//home/u
+ar992601c248cce23e7196a07ade5bbda1	format 23, hash ok, //leaf1//home/u
+ar9aedd265519eaaa97873bb4190829599	format 23, hash ok, //central//run/media/u/Disk/uhome
+arac5ebccf1269c8a601320991dc8e946b	format 23, hash ok, //central//home/u
+arcc9c913126a38a08bf4466e4fdc5fe3d	format 23, hash ok, //central//home/u/a, b
+ard3e84c2fa69029710261edc531e47e22	format 22, hash ok, //leaf2//home/u
+ard918d74cec4177e2aa1bf93b6e49dca7	format 23, hash ok, alias
+arf03b88f79dd22690ba345dfb9d68b46c	no archive header
+arf389d5419c7517d9cb5c8929836b68c1	format 22, hash ok, //central//home/u
+backup	directory
+default.prf	other
+fp28ba32e22b9a64429257ec160b5a3823	Unison fingerprint cache format 3
+fp2bc37d697697a8d9f60ec51aa1b2ad7b	Unison fingerprint cache format 3
+fp506101462cb2b99e401ca0b2710e3f77	Unison fingerprint cache format 3
+fp992601c248cce23e7196a07ade5bbda1	Unison fingerprint cache format 3
+fp9aedd265519eaaa97873bb4190829599	Unison fingerprint cache format 3
+fpac5ebccf1269c8a601320991dc8e946b	Unison fingerprint cache format 3
+fpd3e84c2fa69029710261edc531e47e22	Unison fingerprint cache format 2
+fpf389d5419c7517d9cb5c8929836b68c1	Unison fingerprint cache format 2
+lk992601c248cce23e7196a07ade5bbda1	lock, 0 bytes
+lk992601c248cce23e7196a07ade5bbda112345	lock, 0 bytes
+tma30ab671facad1ac65491293b48ae88d	format 23, hash ok, //central//home/u
+unison.log	other

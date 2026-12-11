@@ -1,0 +1,75 @@
+central  //central//home/u
+  syncs with  //leaf1//home/u
+  format 23, written 2026-12-01 at 10:00:00, case sensitive mode
+  arac5ebccf1269c8a601320991dc8e946b       217  2026-12-01 10:00
+  fpac5ebccf1269c8a601320991dc8e946b        58  2026-12-01 10:00
+
+central  //central//home/u
+  syncs with  //leaf2//home/u
+  format 22, written 2023-06-02 at 09:30:00, case sensitive mode
+  arf389d5419c7517d9cb5c8929836b68c1       195  2023-06-02 09:30
+  fpf389d5419c7517d9cb5c8929836b68c1        58  2023-06-02 09:30
+
+central  //central//home/u
+  syncs with  //leaf3.example.org//home/u
+  format 23, written 2026-11-15 at 18:45:00, case sensitive mode
+  ar506101462cb2b99e401ca0b2710e3f77       229  2026-11-15 18:45
+  fp506101462cb2b99e401ca0b2710e3f77        58  2026-11-15 18:45
+
+central  //central//home/u
+  syncs with  //leaf4//home/u
+  format 23, written 2026-12-05 at 08:00:00, case sensitive mode
+  header from the tm file: there is no readable ar file
+  tma30ab671facad1ac65491293b48ae88d       217  2026-12-05 08:00
+
+central  //central//home/u
+  syncs with  //leaf5//home/u
+  format 23, written 2026-12-06 at 07:00:00, case sensitive mode
+  hash MISMATCH: these roots give 95b2f4648e516d13a702e03289263d1f, so Unison never reads this ar
+  ar02797d5fed113cb4eebeb9d869af8150       217  2026-12-06 07:00
+
+central  //central//home/u/a, b
+  syncs with  //leaf7//home/u
+  format 23, written 2026-12-03 at 11:00:00, case sensitive mode
+  arcc9c913126a38a08bf4466e4fdc5fe3d       227  2026-12-03 11:00
+
+central  //central//run/media/u/Disk/uhome
+  syncs with  //central//home/u
+  format 23, written 2026-10-03 at 12:00:00, case sensitive mode
+  ar9aedd265519eaaa97873bb4190829599       251  2026-10-03 12:00
+  fp9aedd265519eaaa97873bb4190829599        58  2026-10-03 12:00
+
+leaf1  //leaf1//home/u
+  syncs with  //central//home/u
+  format 23, written 2026-12-01 at 10:00:01, case sensitive mode
+  ar992601c248cce23e7196a07ade5bbda1       215  2026-12-01 10:00
+  fp992601c248cce23e7196a07ade5bbda1        58  2026-12-01 10:00
+  lk992601c248cce23e7196a07ade5bbda1         0  2026-12-01 10:00
+  lk992601c248cce23e7196a07ade5bbda112345    0  2026-12-01 10:00
+
+leaf2  //leaf2//home/u
+  syncs with  //central//home/u
+  format 22, written 2023-06-02 at 09:30:02, case sensitive mode
+  ard3e84c2fa69029710261edc531e47e22       193  2023-06-02 09:30
+  fpd3e84c2fa69029710261edc531e47e22        58  2023-06-02 09:30
+
+leaf6  //leaf6//home/u/x synchronizing roots y
+  syncs with  //central//home/u
+  format 23, written 2026-12-02 at 11:00:00, case sensitive mode
+  ar28ba32e22b9a64429257ec160b5a3823       263  2026-12-02 11:00
+  fp28ba32e22b9a64429257ec160b5a3823        58  2026-12-02 11:00
+
+Leaf8  //Leaf8//home/u
+  syncs with  //central//home/u
+  format 23, written 2026-12-04 at 10:00:00, case sensitive mode
+  ar7c9cedfa2579ee99cb7511a51d2f5004       215  2026-12-04 10:00
+
+(no host)  alias
+  syncs with  //central//home/u
+  format 23, written 2026-12-04 at 09:00:00, case sensitive mode
+  ard918d74cec4177e2aa1bf93b6e49dca7       195  2026-12-04 09:00
+
+Unknown (no readable archive with this hash)
+  fp2bc37d697697a8d9f60ec51aa1b2ad7b        58  2024-01-04 20:55
+  arf03b88f79dd22690ba345dfb9d68b46c        25  2025-02-03 04:05
+    problem: there is no second line

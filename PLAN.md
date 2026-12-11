@@ -1,0 +1,504 @@
+# PLAN.md
+
+Planned work on `unison-utils`, utilities for Unison's state
+directory, `~/.unison`, in three sections:
+
+- **Developments**: building the programs in the first place. Each
+  effort is its own subsection, numbered D1, D2, D3, ...
+- **Enhancements**: new functionality for a program already in use,
+  numbered E1, E2, E3, ... None yet.
+- **Bug Fixes**: defects found in the programs, numbered B1, B2, B3, ...
+
+How the numbering works:
+
+- An ID is never reused or renumbered, even after its work is done or
+  dropped, so commit messages and notes can cite it.
+- A phase is written as the effort's ID plus the phase number:
+  Phase D1.2 is phase 2 of D1, and Phase E1.2 is phase 2 of E1. A bug
+  fix big enough to need phases uses the same scheme: Phase B3.1.
+- An item within a phase adds a letter: D1.2a.
+- Heading levels are fixed:
+
+  | Level   | Holds                                                                       |
+  |---------|-----------------------------------------------------------------------------|
+  | `##`    | the sections: Conventions, Developments, Enhancements and Bug Fixes         |
+  | `###`   | one effort: `Development D1: ...`, `Enhancement E1: ...` or `Bug B1: ...`  |
+  | `####`  | a phase, `Phase D1.2: ...`, or another part of an effort                    |
+  | `#####` | an item within a phase: `D1.2a. ...`                                        |
+
+- A finished phase starts with `Done, YYYY-MM-DD.` and says how the
+  work differs from the plan. A dropped phase starts with
+  `Dropped, YYYY-MM-DD.` and says why. Neither is deleted.
+
+## Conventions for changes
+
+- The programs only read `~/.unison`. They never delete, rename or
+  write anything there. Where deleting is the point, a program prints
+  the commands and the user runs them.
+- Read only the text header of an archive file. Don't decode the
+  marshalled data after it.
+- Everything about Unison's file names and headers goes in
+  `src/archive_file.ml`, so that the programs stay thin drivers.
+- Messages to the user go to standard error and start with the
+  program's name. A file that can't be read or understood is reported
+  and listed as unknown; it doesn't stop the run.
+- Each fact about Unison's behaviour cites the file and function in
+  the Unison 2.53.7 source
+  (`/usr/local/sw/src/lang/OCaml/unison/unison-2.53.7/src`).
+
+For each change:
+
+1. `make` builds with no warnings.
+2. `make test` passes. Any change to the expected output must be one
+   the change means to make.
+3. Run the program on the real `~/.unison` and check that every `ar`
+   file's hash still verifies and that no file is missing from the
+   listing. Don't keep this output in the repository.
+4. Prove a new check works by planting the case it catches in a
+   fixture, for example an `ar` file whose name doesn't match its
+   header.
+5. Document the change in `README.rst` and `--help`, and run
+   `rst2html --halt=warning README.rst > /dev/null`, which must report
+   nothing.
+
+## Developments
+
+### Development D1: `unison-archives`, listing archive files by host
+
+Lists each set of archive files in `~/.unison` with the host and root
+it belongs to and the roots it synchronizes, so that the user can see
+which files to delete when a machine has been reinstalled from
+scratch under its old host name.
+
+#### D1 Background
+
+The problem, as the user described it on 2026-12-11: the user syncs
+many machines with Unison, mostly in a star with one central
+machine. When one of them is reinstalled from scratch and keeps its
+host name, its old `ar*` and `fp*` files can still be in `~/.unison`.
+Unison then sees every file on that machine as deleted, and by
+default propagates the deletions to the central machine. There are
+too many to reverse by hand, so the user wants to find the archive
+files for that machine and delete them first.
+
+On 2026-12-11 the Unison 2.53.7 source was checked for how these files
+are named and written:
+
+- `update.ml`, `archiveName`: each set of state files shares one
+  32-digit hexadecimal hash *h* and differs in a two-letter prefix:
+  `ar`*h* is the archive, `tm`*h* the new archive while it is being
+  committed, `sc`*h* the scratch archive, `lk`*h* the lock and
+  `fp`*h* the fingerprint cache.
+- `update.ml`, `archiveHash`: *h* is the MD5, in hexadecimal, of
+  *thisRoot*`;`*roots*`;`*format*, where *thisRoot* is this machine's
+  root, *roots* is every root of the sync in canonical order joined
+  with `, `, and *format* is `archiveFormat`, which is 23 in 2.53.7.
+  `archiveName251` computes the names of archives written by versions
+  up to 2.51.5 the same way, with format 22. (On Windows those kept
+  only 6 digits; this project needn't handle that.)
+- A root is written `//`*host*`/`*path* (`common.ml`, `root2string`),
+  so `//central//home/u` is `/home/u` on `central`. The host is the
+  machine's own name as Unison sees it (`os.ml`,
+  `myCanonicalHostName`): the `UNISONLOCALHOSTNAME` environment
+  variable, or `gethostname()`, or the `clientHostName` preference.
+  A `rootalias` preference can replace a root's name with any string
+  (`update.ml`, `root2stringOrAlias`).
+- `update.ml`, `storeArchiveLocal`: an archive (`ar`, and also `tm`
+  and `sc`, which are written the same way) starts with three text
+  lines, then marshalled binary data:
+
+  ```
+  Unison archive format 23
+  Archive for root //central//home/u synchronizing roots //central//home/u, //leaf1//home/u
+  Written at 2026-12-10 at 20:00:03 - case sensitive mode\030Sync: ACL\030Sync: xattr
+  ```
+
+  `\030` is the byte 0x1E. What follows the first one names features
+  the archive needs. Format 22 archives have the same first two lines.
+- `fpcache.ml`, `init`: the fingerprint cache starts with the line
+  `Unison fingerprint cache format 3` (format 2 in older versions),
+  then binary records of paths and fingerprints. It holds no host
+  or root names, so its host is known only from the `ar` file with the
+  same hash.
+- `lock.ml`, `acquire`: a lock is an empty file. Unison makes it as
+  `lk`*h* plus its process ID, links it to `lk`*h*, and removes the
+  temporary name, so a crash can leave either name behind.
+- `ubase/util.ml`, `unisonDir`: the directory is `$UNISON` if that is
+  set, and `~/.unison` otherwise.
+
+So in the star, each pair of machines has two archives: one on the
+central machine, whose *thisRoot* is the central root, and one on the
+other machine, whose *thisRoot* is that machine's root. Both list the
+same *roots*, and their hashes differ.
+
+What Unison does when they are deleted (`update.ml`, `doArchiveCrashRecovery`
+and `loadArchiveOnRoot`):
+
+- If the archive is missing on some hosts but not others, Unison
+  stops with "The archive file is missing on some hosts", naming each
+  archive as "should be DELETED" or "is MISSING". So deleting only the
+  reinstalled machine's archive is safe: the next run names the
+  central machine's archive to delete.
+- If it is missing on every host, Unison starts from scratch: a file
+  on only one side is copied to the other, and a file that differs is
+  a conflict. Nothing is deleted.
+- `unison -ignorearchives` gets the same result for one run without
+  deleting anything. It is a good choice for a single profile; this
+  program is for finding all of them, and for clearing out the old
+  files.
+
+`~/.unison` on `central`, examined on 2026-12-11, read-only, has 47 `ar`
+files (25 in format 22 and 22 in format 23), 51 `fp` files and no
+`lk`, `tm` or `sc` files. Each `ar` file's name matched the MD5 of its
+header computed as above. Four `fp` files have no `ar` file with
+their hash, so their host can't be read from `~/.unison`.
+
+#### D1 Design
+
+```
+unison-archives [-d DIR] [-H HOST]... [--rm] [--verify-only]
+```
+
+- `-d DIR`: the directory to read. Default `$UNISON`, else
+  `~/.unison`.
+- `-H HOST`: only list the sets where *HOST* is *thisRoot*'s host or
+  one of the other roots' hosts. May be given more than once.
+  Matching ignores case. A host is matched in full or up to its first
+  `.`, so `-H leaf3` matches `leaf3.example.org` too, and the
+  listing shows which.
+- `--rm`: print, instead of the listing, `rm --` commands for every
+  file in the selected sets, one per line, each file name quoted for
+  the shell and given as an absolute path, with a comment line
+  before each set saying which roots it is for. Without `-H`, `--rm`
+  is refused, so that it can't print commands to delete everything.
+- `--verify-only`: print only problems: hash mismatches, unreadable
+  files and files with no `ar` file. Exit status 1 if there are any.
+
+The listing, sorted by *thisRoot*'s host, then *thisRoot*, then
+*roots*:
+
+```
+central  //central//home/u
+  syncs with  //leaf1//home/u
+  format 23, written 2026-12-10 at 20:00:03, case sensitive mode
+  arac5ebccf1269c8a601320991dc8e946b  13407048  2026-12-10 20:00
+  fpac5ebccf1269c8a601320991dc8e946b    912345  2026-12-10 20:00
+
+Unknown (no readable archive with this hash)
+  fp2bc37d697697a8d9f60ec51aa1b2ad7b    430122  2024-01-04 20:55
+```
+
+- "syncs with" lists the roots other than *thisRoot*. In the star it
+  is one root; a root on the same host as *thisRoot* (a local disk
+  pair like `//central//run/media/u/Backup`) is listed the same way.
+- A set whose `ar` file is missing but whose `tm` or `sc` file exists
+  takes its header from that file, marked as such.
+- A hash mismatch is shown on the set, not hidden.
+- Sets are sorted by host ignoring case. A root with no host (D1.2c)
+  is shown under "(no host)", after the hosts.
+- A file that couldn't be read is followed by a `problem:` line saying
+  why. A set with no readable header goes under "Unknown".
+- Times are local time.
+- Files in the directory that aren't state files (`*.prf`, `unison.log`,
+  directories) are ignored silently.
+
+#### D1 Order
+
+Do the phases in order: D1.1, D1.2, D1.3, D1.4, then D1.5. Each
+builds on the one before.
+
+Phases D1.1, D1.2 and D1.3 are done. Do Phase D1.4 next.
+
+#### Phase D1.1: The project and the build
+
+Done, 2026-12-11. `make`, `make test` and `make clean` work, the
+build has no warnings, and all 12 tests pass. The work differs from
+the plan below in these ways:
+
+- The program doesn't list anything yet. It takes `-d DIR` (and the
+  `--help` and `-help` that OCaml's `Arg` adds), checks that the
+  directory exists, and exits 2 with a message if it doesn't, if
+  given an extra argument, or if given an unknown option. Its `--help`
+  already describes the finished program. The other options (`-H`,
+  `--rm`, `--verify-only`) come with Phase D1.4.
+- `Archive_file` has only `default_dir`, which follows
+  `ubase/util.ml`'s `unisonDir`: `$UNISON` if set, even if empty,
+  else `$HOME/.unison`.
+- The package is `unix` only. `str` isn't needed yet.
+- Build output goes in `_build/`, so `src/` holds only sources. The
+  makefile uses `/usr/bin/ocamlfind` unless `OCAMLFIND` is given, so a
+  loaded opam environment doesn't change the compiler.
+- The tests are in `tests/run-tests`, which `make test` runs. Until
+  the program lists files, there is nothing to compare its output with,
+  so the expected output, `tests/fixtures.expected`, describes the
+  fixtures themselves: each file's kind, each archive's format and
+  root, and whether its name matches the `md5sum` of its header,
+  computed by the shell script, not the program. That checks the
+  fixtures, and Phase D1.3 can compare the program's listing with it.
+  One fixture hash was also checked with OCaml's `Digest`, the MD5
+  that Unison uses.
+- The other tests check the program's exit status and messages: for
+  `--help`, the fixture directory, `$UNISON`, a missing directory, a
+  file given as the directory, an extra argument and an unknown
+  option.
+- The fixtures also include two names that look like state files but
+  aren't: `ar0123` (too short) and an `ar` name in upper case
+  hexadecimal. Unison writes lowercase (`Digest.to_hex`).
+- `run-tests` makes its directory under `$UNISON_UTILS_TMP`, default
+  `/usr/local/sw/tmp`, and removes it on exit.
+- Changing `tests/fixtures.expected` to call the mismatched archive
+  "hash ok" made the test fail, showing the comparison works.
+
+The plan:
+
+- `GNUmakefile` with `all`, `test` and `clean`. It builds
+  `unison-archives` with `ocamlfind ocamlopt -package unix,str
+  -linkpkg`, the system OCaml 5.4.0, and warnings on. `dune` isn't
+  installed, so it isn't used.
+- `src/archive_file.ml` and `src/unison_archives.ml`, with an `.mli`
+  for `Archive_file`.
+- `tests/make-fixtures`, a script that builds a fixture directory in
+  a directory it is given, with archive files for made-up hosts:
+  - a star, `central` with `leaf1` and `leaf2`, from both sides;
+  - a local disk pair on `central`;
+  - a host with a domain, `leaf3.example.org`;
+  - format 22 and format 23 archives;
+  - an `fp` file with no `ar` file, an `lk` file, an `lk` file with a
+    process ID after the hash, and a `tm` file with no `ar` file;
+  - an `ar` file whose name doesn't match its header;
+  - an `ar` file with a damaged header (no second line);
+  - files that aren't state files: `default.prf`, `unison.log`, a
+    directory.
+
+  Names are computed with `md5sum` from the headers, as Unison does.
+  Each archive gets some binary bytes after the header, including a
+  newline and a NUL, to show the program stops reading after line 3.
+- `make test` runs the script into a directory under
+  `/usr/local/sw/tmp`, runs the program, compares with
+  `tests/*.expected`, and removes the directory.
+
+#### Phase D1.2: Reading the state files
+
+Done, 2026-12-11. `Archive_file` names and reads every kind of state
+file; `make` has no warnings and all 16 tests pass. Read-only on the
+real `~/.unison`, all 47 `ar` headers parse, every hash matches (25
+format 22, 22 format 23), all 94 roots have a host, and all 51 `fp`
+headers parse. That output isn't kept. The work differs from the plan
+below in these ways:
+
+- Roots are split only at a `, ` that is followed by `//`, so a path
+  containing `, ` stays whole (fixture: `//central//home/u/a, b` with
+  `leaf7`). A root that doesn't start with `//` (a `rootalias`) still
+  splits off when the root after it does.
+- Only an overlong line 1 or 2 makes an archive unreadable. An overlong
+  line 3 is dropped: the archive is still named by its roots, with no
+  "written" text and no features. A line of exactly 64 KiB is read.
+- Names are matched in lower case only, as Unison writes them
+  (`Digest.to_hex`).
+- A state-file name that isn't a readable regular file is reported, not
+  skipped: a directory, a symbolic link to nothing, a FIFO, or a file
+  that can't be opened. Each gets a reason.
+- There is a test program, `tests/test_archive_file.ml`, built as
+  `_build/test_archive_file`, with four modes: `describe` (one line
+  per file, the same as the shell's description, and compared with
+  `tests/fixtures.expected`), `details` (every field, compared with
+  `tests/details.expected`), `cases` (plants damaged and odd files in
+  a directory and prints their details, compared with
+  `tests/cases.expected`; skipped as root, which can read a mode-0
+  file) and `names` (names, root splitting, hosts and header parsing,
+  compared with `tests/names.expected`). Strings over 100 bytes are
+  shown shortened in its output.
+- The shell description in `run-tests` became strict about names, so
+  `ar0123` and the upper case name now show as "other", and it tries
+  each place ` synchronizing roots ` occurs, as the program does. The
+  shell and the program agree on every fixture.
+- New fixtures: `leaf6`, whose root contains ` synchronizing roots `,
+  so only the second split gives the right hash, and `leaf7`, synced
+  with a `central` root containing `, `.
+- Making `hash_matches` always true made all four `Archive_file`
+  comparisons fail, showing they work. Doing that also showed that
+  the makefile didn't rebuild `unison_archives.cmx` when
+  `archive_file.ml` changed (ocamlopt needs the `.cmx` of each module
+  used, not only the `.cmi`), which was fixed.
+
+The plan:
+
+In `Archive_file`:
+
+##### D1.2a. Names
+
+Classify a directory entry as `ar`, `tm`, `sc`, `lk` or `fp` followed
+by 32 lowercase hexadecimal digits, and for `lk` optionally followed
+by digits (a process ID). Return the kind and the hash, or nothing
+for any other name.
+
+##### D1.2b. Archive headers
+
+For `ar`, `tm` and `sc` files, read at most three lines, each capped
+in length (say 64 KiB) so a damaged file can't make the program read
+megabytes looking for a newline. Parse:
+
+- line 1: `Unison archive format ` *n*;
+- line 2: `Archive for root ` *thisRoot* ` synchronizing roots `
+  *roots*;
+- line 3: everything up to the first 0x1E as the "written" text, and
+  the rest, split on 0x1E, as the features.
+
+*thisRoot* and *roots* are separated by the text ` synchronizing roots `,
+which could in principle occur inside a root's name. Try each place
+it occurs, and take the one whose MD5 matches the file's hash. If none
+matches, use the first and report the mismatch.
+
+##### D1.2c. Roots and hosts
+
+Split *roots* on `, `. Take a root's host as the text between the
+leading `//` and the next `/`. A root that doesn't start with `//`
+(possible with `rootalias`) has no host: show it whole, and `-H`
+doesn't match it.
+
+##### D1.2d. Other files
+
+For `fp` files, read the first line and keep its format number, for
+the listing. `lk` files are only noted, with their size and time.
+
+#### Phase D1.3: The listing
+
+Done, 2026-12-11. `unison-archives` prints the listing; `make` has no
+warnings and all 19 tests pass. Read-only on the real `~/.unison` it
+listed 47 sets, each with its other root and when it was written, no
+mismatches or problems, and the 4 `fp` files with no archive under
+"Unknown", in 0.03 seconds. That output isn't kept. The work differs
+from the plan below in these ways:
+
+- The grouping is in `Archive_file`, as `group` and the type `set`, so
+  Phase D1.4 can choose among sets; the program only prints them.
+- The roots are now split beside *thisRoot* rather than at every `, `
+  followed by `//` (D1.2). Unison syncs exactly two roots
+  (`globals.ml`, the `root` preference), and *thisRoot* is one of
+  them, so the other root is whatever is left. That is right however
+  either root is written, including a root with no `//` (a
+  `rootalias`) and a path containing `, //`. `split_roots` is still
+  used if *thisRoot* is at neither end.
+- The listing follows D1 Design, with these details:
+  - The "Unknown" heading says "no readable archive", because an `ar`
+    file with a damaged header goes there too, with its `problem:`
+    line.
+  - A set with a mismatch says which hash its roots give and that
+    Unison never reads the file.
+  - A directory with no state files prints `No Unison state files in
+    DIR` and exits 0.
+- `make-fixtures` sets each file's modification time: an archive's
+  from its "Written at" line, in UTC, and its `fp` and `lk` files from
+  the archive. `run-tests` runs the program with `TZ=UTC` and compares
+  its output with `tests/listing.expected`.
+- New fixtures: `Leaf8`, a host in mixed case, and `alias`, a root
+  with no host. With only lowercase hosts, sorting by root text gives
+  the same order as sorting by host. So a sort that ignored the host
+  passed every test until `Leaf8` was added. After that, the listing
+  test caught it. Going back to `split_roots` in `parse_header` made
+  three tests fail.
+
+The plan:
+
+- Group the files by hash. A group's header comes from its `ar` file,
+  else its `tm` file, else its `sc` file. A group with none of these
+  goes under "Unknown".
+- Print the listing as in D1 Design, with each file's size and
+  modification time.
+- Check the hash of every header that was read, and mark mismatches.
+
+#### Phase D1.4: Choosing by host, and `--rm`
+
+- `-H`, as in D1 Design.
+- `--rm`, as in D1 Design. Quote file names with single quotes,
+  escaping any single quote inside. Include every file of a selected
+  group: `ar`, `fp`, `lk` (with or without a process ID), `tm` and
+  `sc`.
+- `--verify-only` and its exit status.
+- Plant a case for each: a fixture where `-H leaf1` must select the
+  `leaf1` archive and the `central` archive that syncs with `leaf1`,
+  and nothing else.
+
+#### Phase D1.5: Documentation and checking on the real directory
+
+- `README.rst`: what the program is for, the options, the listing,
+  and a "Reinstalling a machine" section: run `unison-archives -H
+  host --rm` on the reinstalled machine and on the central machine,
+  read the output, run the commands, then sync. Explain the "missing
+  on some hosts" message (D1 Background) and `-ignorearchives` as the
+  alternative for a single profile.
+- `--help` text to match.
+- Run on the real `~/.unison` and record here, with the date, how many
+  sets and unknown files it found and whether every hash verified.
+
+#### D1 Open questions
+
+- Should the program be able to delete the files itself, for example
+  `--delete` asking for confirmation of each set? The plan for now is
+  only to print commands, so the user sees exactly what will go.
+- Is `unison-archives` the right name for the program?
+- Should `-H` also match a root's path (for example `Backup`), or
+  should that be a separate option?
+
+### Development D2: Naming archive files with no `ar` file
+
+Finds which profile an `fp` (or `lk`, `tm`, `sc`) file with no `ar`
+file belongs to, by computing the hashes the profiles in `~/.unison`
+would give and matching them.
+
+#### D2 Background
+
+On 2026-12-11, four `fp` files in `central`'s `~/.unison` had no `ar`
+file (D1 Background). The `fp` file holds no host or root names
+(`fpcache.ml`), so the only way to name its host is to compute hashes
+from candidate roots, as `archiveHash` does, until one matches. They
+are most likely left over from profiles whose archives were deleted,
+from archives that couldn't be written, or from roots that have since
+changed.
+
+Computing the hash exactly needs Unison's canonical root names, which
+depend on:
+
+- the host name (`UNISONLOCALHOSTNAME`, `gethostname()`, or the
+  `clientHostName` preference) for local roots, and the remote host as
+  written in an `ssh://` or `socket://` root (`clroot.ml`);
+- the path made canonical, which for a local root follows symbolic
+  links (`fspath.ml`, `canonizeFspath`), and for a remote root is done on the
+  remote machine;
+- the roots' canonical order (`globals.ml`, `rootsInCanonicalOrder`)
+  and `rootalias` (`update.ml`, `root2stringOrAlias`);
+- `include` directives in profiles, which can supply the roots.
+
+#### D2 Order
+
+Do D2 only if the user wants it after D1 is in use, and only after
+D1. If it is done, decide the open questions first.
+
+#### Phase D2.1: Candidate roots from profiles
+
+Read the `.prf` files in the directory, following `include` and
+`source`, and collect each profile's two `root` lines. For each,
+build the canonical names as far as can be done on this machine,
+using `ar` headers already in the directory as examples of what the
+names look like.
+
+#### Phase D2.2: Matching
+
+For each candidate, compute the hash for formats 22 and 23, and match
+it against the unknown files. Show matches in the listing as "from
+profile *name*", marked as computed rather than read.
+
+#### D2 Open questions
+
+- Is it enough to try the host names already seen in `ar` headers,
+  rather than reproducing `clroot.ml` and remote path canonicalization?
+- Should unmatched files just be listed by date, on the grounds that
+  old orphans are safe to delete anyway?
+
+## Enhancements
+
+None yet.
+
+## Bug Fixes
+
+None yet.

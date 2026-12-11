@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# run-tests PROGRAM TEST-PROGRAM: test unison-archives, and its module
+# Archive_file through TEST-PROGRAM (tests/test_archive_file.ml).  Run by
+# "make test".
+#
+# Builds the fixtures in a new directory under $UNISON_UTILS_TMP
+# (default /usr/local/sw/tmp, since /tmp is RAM-backed on the
+# development machine), runs the checks, and removes the directory.
+
+set -uo pipefail
+
+if [ $# -ne 2 ]; then
+    echo "usage: run-tests PROGRAM TEST-PROGRAM" >&2
+    exit 2
+fi
+program=$(realpath -- "$1")
+test_program=$(realpath -- "$2")
+tests=$(dirname -- "$(realpath -- "$0")")
+
+tmp=$(mktemp -d "${UNISON_UTILS_TMP:-/usr/local/sw/tmp}/unison-utils-test.XXXXXX") || exit 2
+trap 'rm -rf -- "$tmp"' EXIT
+fixtures=$tmp/fixtures
+mkdir "$fixtures"
+
+failures=0
+pass () { printf 'ok    %s\n' "$1"; }
+fail () { printf 'FAIL  %s\n' "$1"; failures=$((failures + 1)); }
+
+# compare NAME EXPECTED-FILE ACTUAL-FILE
+compare () {
+    if diff -u -- "$2" "$3" > "$tmp/diff"; then
+        pass "$1"
+    else
+        fail "$1"
+        sed 's/^/      /' "$tmp/diff"
+    fi
+}
+
+# expect_status NAME STATUS COMMAND...: COMMAND exits with STATUS.  Its
+# standard output and error are left in $tmp/out and $tmp/err.
+expect_status () {
+    local name=$1 want=$2 got
+    shift 2
+    "$@" > "$tmp/out" 2> "$tmp/err"
+    got=$?
+    if [ "$got" -eq "$want" ]; then
+        pass "$name"
+    else
+        fail "$name (exit status $got, expected $want)"
+        sed 's/^/      stderr: /' "$tmp/err"
+    fi
+}
+
+# expect_grep NAME PATTERN FILE: FILE contains a line matching PATTERN.
+expect_grep () {
+    if grep -q -- "$2" "$3"; then pass "$1"; else fail "$1"; fi
+}
+
+# expect_empty NAME FILE
+expect_empty () {
+    if [ ! -s "$2" ]; then pass "$1"; else fail "$1"; sed 's/^/      /' "$2"; fi
+}
+
+## The fixtures ########################################################
+
+if ! "$tests/make-fixtures" "$fixtures"; then
+    echo "FAIL  make-fixtures"
+    exit 1
+fi
+
+# Describe each fixture file, checking each archive's name against the
+# MD5 of its header independently of Archive_file, so that the fixtures
+# themselves are known to be right, and Archive_file can be checked
+# against this.
+state_name='^((ar|tm|sc|fp)[0-9a-f]{32}|lk[0-9a-f]{32}[0-9]*)$'
+sep=' synchronizing roots '
+describe_fixtures () {
+    local f name fmt line2 this roots rest before h status
+    for f in "$fixtures"/* "$fixtures"/.[!.]*; do
+        [ -e "$f" ] || [ -L "$f" ] || continue
+        name=${f##*/}
+        if ! [[ $name =~ $state_name ]]; then
+            if [ -d "$f" ]; then
+                printf '%s\tdirectory\n' "$name"
+            else
+                printf '%s\tother\n' "$name"
+            fi
+            continue
+        fi
+        case $name in
+            ar* | tm* | sc*)
+                fmt=$(head -n 1 -- "$f" | sed -n 's/^Unison archive format \([0-9][0-9]*\)$/\1/p')
+                line2=$(head -n 2 -- "$f" | sed -n '2s/^Archive for root //p')
+                if [ -z "$fmt" ] || [ -z "$line2" ] || [[ $line2 != *"$sep"* ]]; then
+                    printf '%s\tno archive header\n' "$name"
+                    continue
+                fi
+                # Try each place the separator occurs; keep the first if
+                # none gives the file's hash.
+                rest=$line2 before='' status=''
+                while [[ $rest == *"$sep"* ]]; do
+                    this=$before${rest%%"$sep"*}
+                    roots=${rest#*"$sep"}
+                    h=$(printf '%s;%s;%s' "$this" "$roots" "$fmt" | md5sum | cut -c1-32)
+                    if [ "${name:2}" = "$h" ]; then
+                        status=ok
+                        break
+                    fi
+                    [ -n "$status" ] || status="MISMATCH, $this"
+                    before=$this$sep
+                    rest=$roots
+                done
+                if [ "$status" = ok ]; then
+                    printf '%s\tformat %s, hash ok, %s\n' "$name" "$fmt" "$this"
+                else
+                    printf '%s\tformat %s, hash %s\n' "$name" "$fmt" "$status"
+                fi
+                ;;
+            fp*)
+                if head -n 1 -- "$f" | grep -q '^Unison fingerprint cache format [0-9][0-9]*$'; then
+                    printf '%s\t%s\n' "$name" "$(head -n 1 -- "$f")"
+                else
+                    printf '%s\tnot a fingerprint cache\n' "$name"
+                fi
+                ;;
+            lk*)
+                printf '%s\tlock, %s bytes\n' "$name" "$(stat -c %s -- "$f")"
+                ;;
+        esac
+    done | LC_ALL=C sort
+}
+
+describe_fixtures > "$tmp/fixtures.actual"
+compare "fixtures are as expected" "$tests/fixtures.expected" "$tmp/fixtures.actual"
+
+## Archive_file ########################################################
+
+# Archive_file's reading of the fixtures must agree with the shell's.
+"$test_program" describe "$fixtures" > "$tmp/describe.actual"
+compare "Archive_file describes the fixtures as the shell does" \
+    "$tests/fixtures.expected" "$tmp/describe.actual"
+
+"$test_program" details "$fixtures" > "$tmp/details.actual"
+compare "Archive_file reads the fixtures' details" \
+    "$tests/details.expected" "$tmp/details.actual"
+
+mkdir "$tmp/cases"
+if [ "$(id -u)" -eq 0 ]; then
+    echo "skip  Archive_file on odd files (root can read unreadable files)"
+else
+    "$test_program" cases "$tmp/cases" > "$tmp/cases.actual"
+    compare "Archive_file on odd files" "$tests/cases.expected" "$tmp/cases.actual"
+fi
+
+"$test_program" names > "$tmp/names.actual"
+compare "Archive_file on names, roots and headers" \
+    "$tests/names.expected" "$tmp/names.actual"
+
+## The program ########################################################
+
+expect_status "--help exits 0" 0 "$program" --help
+expect_grep "--help shows usage" '^Usage: unison-archives' "$tmp/out"
+
+expect_status "reads the fixture directory" 0 "$program" -d "$fixtures"
+expect_empty "nothing on stderr for the fixture directory" "$tmp/err"
+
+# The listing.  Times are shown in local time, so fix the time zone; the
+# fixtures' times are set in UTC by make-fixtures.
+TZ=UTC "$program" -d "$fixtures" > "$tmp/listing.actual" 2> "$tmp/err"
+compare "lists the fixtures" "$tests/listing.expected" "$tmp/listing.actual"
+
+mkdir "$tmp/empty"
+expect_status "an empty directory is not an error" 0 "$program" -d "$tmp/empty"
+expect_grep "an empty directory is reported" '^No Unison state files in ' "$tmp/out"
+
+expect_status "\$UNISON gives the default directory" 0 env UNISON="$fixtures" "$program"
+
+expect_status "a missing directory is an error" 2 "$program" -d "$tmp/missing"
+expect_grep "a missing directory is reported" '^unison-archives: ' "$tmp/err"
+
+expect_status "a file given as the directory is an error" 2 "$program" -d "$fixtures/unison.log"
+expect_grep "a file given as the directory is reported" 'is not a directory' "$tmp/err"
+
+expect_status "an unexpected argument is an error" 2 "$program" -d "$fixtures" extra
+expect_status "an unknown option is an error" 2 "$program" --no-such-option
+
+## Done ###############################################################
+
+if [ "$failures" -eq 0 ]; then
+    echo "All tests passed."
+else
+    echo "$failures test(s) failed."
+    exit 1
+fi

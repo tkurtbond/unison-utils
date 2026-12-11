@@ -1,0 +1,61 @@
+classify:
+  ar9dd4e461268c8034f5c8564e155c67a6            ar 9dd4e461268c8034f5c8564e155c67a6
+  tm9dd4e461268c8034f5c8564e155c67a6            tm 9dd4e461268c8034f5c8564e155c67a6
+  sc9dd4e461268c8034f5c8564e155c67a6            sc 9dd4e461268c8034f5c8564e155c67a6
+  fp9dd4e461268c8034f5c8564e155c67a6            fp 9dd4e461268c8034f5c8564e155c67a6
+  lk9dd4e461268c8034f5c8564e155c67a6            lk 9dd4e461268c8034f5c8564e155c67a6
+  lk9dd4e461268c8034f5c8564e155c67a612345       lk 9dd4e461268c8034f5c8564e155c67a6 pid 12345
+  lk9dd4e461268c8034f5c8564e155c67a612a         not a state file
+  fp9dd4e461268c8034f5c8564e155c67a61           not a state file
+  ar9dd4e461268c8034f5c8564e155c67a6.bak        not a state file
+  ar9dd4e461268c8034f5c8564e155c67a             not a state file
+  ar9DD4E461268C8034F5C8564E155C67A6            not a state file
+  AR9dd4e461268c8034f5c8564e155c67a6            not a state file
+  xx9dd4e461268c8034f5c8564e155c67a6            not a state file
+  ar                                            not a state file
+                                                not a state file
+  default.prf                                   not a state file
+  ar9dd4e461268c8034f5c8564e155c67ag            not a state file
+split_roots:
+  "//a//p, //b//p" -> "//a//p" "//b//p"
+  "//a//p/x, y, //b//p" -> "//a//p/x, y" "//b//p"
+  "//a//p, alias" -> "//a//p, alias"
+  "alias, //b//p" -> "alias" "//b//p"
+  "//a//p" -> "//a//p"
+  "" -> ""
+  "//a//p, //b//p, //c//p" -> "//a//p" "//b//p" "//c//p"
+  ", //b//p" -> "" "//b//p"
+root_host and root_path:
+  "//central//home/u"          host central        path "/home/u"
+  "//leaf3.example.org//home/u" host leaf3.example.org path "/home/u"
+  "//central/C:/Users"         host central        path "C:/Users"
+  "/home/u"                    host (none)         path "/home/u"
+  "//host"                     host (none)         path "//host"
+  "///path"                    host (none)         path "///path"
+  "alias"                      host (none)         path "alias"
+  "//h/"                       host h              path ""
+parse_header:
+  separator in this root: this root "//a//p/x synchronizing roots y", roots "//a//p/x synchronizing roots y, //b//p", hash matches
+    split: "//a//p/x synchronizing roots y" "//b//p"
+  separator in this root, wrong hash: this root "//a//p/x", roots "y synchronizing roots //a//p/x synchronizing roots y, //b//p", hash MISMATCH
+    split: "y synchronizing roots //a//p/x synchronizing roots y" "//b//p"
+  separator in the other root: this root "//a//p", roots "//a//p, //b//p/x synchronizing roots y", hash matches
+    split: "//a//p" "//b//p/x synchronizing roots y"
+  format 22 with format 22's hash: this root "//a//p", roots "//a//p, //b//p", hash matches
+    split: "//a//p" "//b//p"
+  format 22 with format 23's hash: this root "//a//p", roots "//a//p, //b//p", hash MISMATCH
+    split: "//a//p" "//b//p"
+  a root with no host second: this root "alias", roots "//a//p, alias", hash matches
+    split: "//a//p" "alias"
+  a root with no host first: this root "//a//p", roots "alias, //a//p", hash matches
+    split: "alias" "//a//p"
+  ", " in this root, second: this root "//b//p/x, y", roots "//a//p, //b//p/x, y", hash matches
+    split: "//a//p" "//b//p/x, y"
+  ", //" in the other root: this root "//a//p", roots "//a//p, //b//p/x, //y", hash matches
+    split: "//a//p" "//b//p/x, //y"
+  one root: this root "//a//p", roots "//a//p", hash matches
+    split: "//a//p"
+  this root at neither end: this root "//c//p", roots "//a//p, //b//p", hash matches
+    split: "//a//p" "//b//p"
+  no lines: error: the file is empty
+  trailing space in format: error: the first line "Unison archive format 23 " has no format number
