@@ -43,7 +43,11 @@ make. There are no other dependencies.
    make clean    # removes the build output
 
 There is no ``install`` target. Copy ``unison-archives`` to a
-directory on your ``PATH``.
+directory on your ``PATH``, and the man page,
+``man/unison-archives.1``, to ``man1`` in a directory on your
+``MANPATH``. To read it without installing it::
+
+   man -l man/unison-archives.1
 
 
 Usage

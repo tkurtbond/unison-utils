@@ -195,6 +195,43 @@ else
     fail "README.rst describes every option (missing:$missing)"
 fi
 
+# The man page must pass "mandoc -T lint" (nothing at level STYLE or
+# worse) and agree with --help as the README does.  The synopsis is
+# compared as mandoc renders it, ignoring case and with "[-H HOST]..."
+# written the mdoc way, "[-H host ...]".
+manpage=$tests/../man/unison-archives.1
+if command -v mandoc > /dev/null; then
+    if mandoc -T lint "$manpage" > "$tmp/lint" 2>&1; then
+        expect_empty "the man page passes mandoc -T lint" "$tmp/lint"
+    else
+        fail "the man page passes mandoc -T lint"
+        cat "$tmp/lint"
+    fi
+    synopsis=$(mandoc -T ascii -O width=200 "$manpage" | col -b |
+                   sed -n '/^SYNOPSIS$/{n;s/^ *//;p;}')
+    want=$(printf '%s\n' "$usage" | sed 's/\]\.\.\./ ...]/g')
+    if [ "$(printf '%s' "$synopsis" | tr A-Z a-z)" = \
+         "$(printf '%s' "$want" | tr A-Z a-z)" ]; then
+        pass "the man page's synopsis is the usage line"
+    else
+        fail "the man page's synopsis is the usage line (man: $synopsis; --help: $usage)"
+    fi
+else
+    echo "SKIP: mandoc is not installed; the man page is not checked"
+fi
+missing=
+for option in $(sed -n 's/^  \(-[-a-zA-Z]*\).*/\1/p' "$tmp/out"); do
+    [ "$option" = -help ] && continue
+    # In mdoc, --rm is written "Fl \-rm".
+    pattern=$(printf '%s' "${option#-}" | sed 's/^-/\\\\-/')
+    grep -q "^\.It Fl $pattern\( \|\$\)" "$manpage" || missing="$missing $option"
+done
+if [ -z "$missing" ]; then
+    pass "the man page describes every option"
+else
+    fail "the man page describes every option (missing:$missing)"
+fi
+
 expect_status "reads the fixture directory" 0 "$program" -d "$fixtures"
 expect_empty "nothing on stderr for the fixture directory" "$tmp/err"
 

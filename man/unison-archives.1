@@ -1,0 +1,265 @@
+.\" unison-archives(1): see PLAN.md, Enhancement E1.  Keep this page,
+.\" README.rst and "unison-archives --help" in agreement; "make test"
+.\" checks it with "mandoc -T lint".
+.Dd December 11, 2026
+.Dt UNISON-ARCHIVES 1
+.Os
+.Sh NAME
+.Nm unison-archives
+.Nd list Unison's archive files with the hosts and roots they are for
+.Sh SYNOPSIS
+.Nm
+.Op Fl d Ar dir
+.Op Fl H Ar host ...
+.Op Fl \-rm | \-verify-only
+.Sh DESCRIPTION
+.Nm
+lists the state files in Unison's directory, the archives
+.Pq Pa ar* ,
+fingerprint caches
+.Pq Pa fp* ,
+locks
+.Pq Pa lk* ,
+new archives
+.Pq Pa tm*
+and scratch archives
+.Pq Pa sc* ,
+with the hosts and roots each one is for.
+It never changes anything in the directory.
+.Pp
+It is for this problem: a machine that syncs with others is
+reinstalled under its old host name, and its old archive files are
+still there.
+Unison then sees every file on that machine as deleted, and
+propagates the deletions to the machines it syncs with.
+Deleting the old archive files first makes the next sync start from
+scratch, which deletes nothing; see
+.Sx EXAMPLES .
+.Pp
+The files are listed in sets, one for each archive: the files whose
+names share a 32-digit hash, which Unison keeps for one root of one
+sync.
+Each set shows this machine's host and root, the root it syncs with,
+the archive's format (22 for Unison 2.51 and earlier, 23 for later
+versions) and when it was written, and each file's size and
+modification time, in local time.
+Sets are sorted by host, ignoring case, then by root.
+.Pp
+Some sets have a note: that the host and roots came from a
+.Pa tm
+or
+.Pa sc
+file because there is no readable
+.Pa ar
+file, or that the archive's name is not the hash of its roots
+.Pq Dq hash MISMATCH ,
+so that Unison never reads it.
+A file that cannot be read is followed by a
+.Dq problem:
+line.
+.Pp
+Files with no readable archive with their hash are listed last, under
+.Dq Unknown .
+The host and roots are kept only in the archive, so
+.Nm
+tries to name these files from the profiles; see
+.Sx NAMING FILES FROM THE PROFILES .
+A file it names is followed by a line like
+.Bd -literal -offset indent
+from profile old.prf (computed): //central//home/u syncs with
+//leaf9//home/u, format 23
+.Ed
+.Pp
+on one line, naming every profile that gives the file's hash.
+If the same roots have an archive in the other format, a second line
+says so: Unison 2.53 still reads a format 22 archive while it has no
+format 23 one, so a format 23 file next to it is from a sync that
+did not finish, and a format 22 file next to a format 23 archive is
+never read.
+.Pp
+The options are:
+.Bl -tag -width "--verify-only"
+.It Fl d Ar dir
+The directory to read.
+The default is
+.Ev UNISON
+if it is set, else
+.Pa \(ti/.unison .
+.It Fl H Ar host
+Choose only the sets with a root on
+.Ar host :
+this machine's root, or the root it syncs with.
+Case is ignored, and
+.Ar host
+may be the part of a host name before its first dot, so
+.Fl H Cm leaf3
+matches
+.Dq leaf3.example.org ;
+a prefix of a host name does not match.
+.Fl H
+may be given more than once.
+Files under
+.Dq Unknown
+are left out, with a note saying how many.
+.It Fl \-rm
+Instead of the listing, print an
+.Ic rm
+command for each file of the chosen sets, with comments saying what
+each set is for.
+The file names are absolute and quoted for the shell.
+Every file of a set is included, since the fingerprint cache and lock
+are no use without the archive.
+Requires
+.Fl H .
+.It Fl \-verify-only
+Print only problems, one per line, as
+.Ar file : Ar problem :
+an archive whose name is not the hash of its roots, a set with no
+readable
+.Pa ar
+file, a file with no readable archive with its hash (with the
+profiles that name it, if any), and a file that cannot be read.
+.It Fl \-help
+Print a summary of the options.
+.El
+.Sh NAMING FILES FROM THE PROFILES
+Unison names a set's files by the MD5 hash, in hexadecimal, of
+.Ar thisRoot Ns Li \&; Ns Ar roots Ns Li \&; Ns Ar format ,
+where
+.Ar thisRoot
+is this machine's root,
+.Ar roots
+is both roots of the sync, sorted as plain text and joined with a
+comma and a space, and
+.Ar format
+is 23, or 22 for Unison 2.51 and earlier.
+A root is written
+.Li // Ns Ar host Ns Li / Ns Ar path ,
+so
+.Li //leaf1//home/u
+is
+.Pa /home/u
+on leaf1.
+.Pp
+To name a file under
+.Dq Unknown ,
+.Nm
+reads every profile
+.Pq Pa *.prf
+in the directory, following
+.Ic include
+and
+.Ic source
+lines as Unison does, and for each profile with two
+.Ic root
+lines computes the hashes its archives could have.
+Several forms of each root are tried:
+.Bl -bullet
+.It
+A local root, a path or a
+.Li file://
+root, is on this machine's host:
+.Ev UNISONLOCALHOSTNAME
+if it is set, else the host name, and also the host of each
+archive's own root in the directory.
+Its path is tried with symbolic links resolved and as written; a
+relative path is taken from
+.Ev HOME .
+.It
+A remote root, an
+.Li ssh://
+or
+.Li socket://
+root, is on the host as written, the part of it before its first dot,
+and each host in the directory's archives that either of those
+matches as
+.Fl H
+would.
+A relative path is taken from
+.Ev HOME ,
+and from the path of each root on that host in the archives that
+ends with it.
+.El
+.Pp
+Each local root is tried as this machine's root, in formats 22 and
+23.
+A file that none of these give stays unnamed, for example when a
+root's path no longer exists here.
+.Sh ENVIRONMENT
+.Bl -tag -width "UNISONLOCALHOSTNAME"
+.It Ev UNISON
+The directory to read, if
+.Fl d
+is not given.
+.It Ev UNISONLOCALHOSTNAME
+This machine's host name, as Unison uses it, for naming files from
+the profiles.
+.It Ev HOME
+The directory relative paths in profiles are taken from.
+.It Ev TZ
+The time zone the files' times are shown in.
+.El
+.Sh FILES
+.Bl -tag -width "\(ti/.unison/*.prf"
+.It Pa \(ti/.unison
+Unison's directory, the default for
+.Fl d .
+.It Pa \(ti/.unison/*.prf
+Unison's profiles, read to name files with no archive.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width 1n
+.It 0
+All went well.
+.It 1
+.Fl \-verify-only
+found problems, or a
+.Fl H Ar host
+matched no host.
+.It 2
+A usage error, or a directory that cannot be read.
+.El
+.Sh EXAMPLES
+List everything in
+.Pa \(ti/.unison :
+.Pp
+.Dl unison-archives
+.Pp
+Check for problems in a script:
+.Pp
+.Dl unison-archives --verify-only || echo 'see above'
+.Pp
+Suppose leaf1 syncs with the central machine, central, and leaf1 is
+reinstalled under the same host name.
+Before syncing again, with Unison running on neither machine, run on
+each of them:
+.Pp
+.Dl unison-archives -H leaf1 --rm > rm-archives
+.Pp
+then read
+.Pa rm-archives
+and run it with
+.Ic sh rm-archives .
+On leaf1 this chooses every set, all of them stale; on central only
+those that sync with leaf1.
+Use leaf1's name on both:
+.Fl H Cm central
+on central would choose every set there.
+The next sync finds no archive on either machine and starts from
+scratch, so nothing is deleted.
+If the archives are deleted on only one machine, Unison stops with
+.Dq Warning: inconsistent state
+and names the archives to delete; that is safe.
+.Sh SEE ALSO
+The Unison manual, which
+.Ql unison -doc all
+prints.
+.Pp
+The README.rst file in the
+.Nm
+source, which has more examples.
+.Sh CAVEATS
+Only the three text lines at the start of each archive are read.
+The names computed from profiles are a guess: Unison makes a remote
+root's name on the remote machine, which may write the host or path
+differently.

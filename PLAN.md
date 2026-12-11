@@ -6,7 +6,7 @@ directory, `~/.unison`, in three sections:
 - **Developments**: building the programs in the first place. Each
   effort is its own subsection, numbered D1, D2, D3, ...
 - **Enhancements**: new functionality for a program already in use,
-  numbered E1, E2, E3, ... None yet.
+  numbered E1, E2, E3, ...
 - **Bug Fixes**: defects found in the programs, numbered B1, B2, B3, ...
 
 How the numbering works:
@@ -713,7 +713,49 @@ profile *name*", marked as computed rather than read.
 
 ## Enhancements
 
-None yet.
+### Enhancement E1: A man page for `unison-archives`
+
+#### E1 Background
+
+Asked for on 2026-12-11: `unison-archives` should have a man page
+written in mdoc, checked with `mandoc -T lint`. Until then the only
+documentation was `README.rst` and `--help`. `mandoc -T lint` reports
+messages at level STYLE and worse, and exits 0 only when there are
+none (2 for warnings, 3 for errors).
+
+#### E1 Order
+
+E1.1 is done (2026-12-11). E1 has no open questions.
+
+#### Phase E1.1: The man page and its tests
+
+Done, 2026-12-11. `man/unison-archives.1`, in mdoc, has NAME,
+SYNOPSIS, DESCRIPTION (with the options), NAMING FILES FROM THE
+PROFILES, ENVIRONMENT, FILES, EXIT STATUS, EXAMPLES, SEE ALSO and
+CAVEATS, taken from `README.rst` and `--help`.
+
+`run-tests` checks, next to its README checks, that:
+
+- `mandoc -T lint` prints nothing and exits 0;
+- the SYNOPSIS, as `mandoc -T ascii` renders it, is `--help`'s usage
+  line, ignoring case and with `[-H HOST]...` written the mdoc way,
+  `[-H host ...]`;
+- each option in `--help` has an `.It Fl` entry.
+
+If `mandoc` is not installed, the first two are skipped with a
+message. Planted faults, each caught by its own test: an `.Xr` to a
+page that doesn't exist, `...` dropped from the SYNOPSIS, and an
+option's `.It` misspelt.
+
+Differences from a first draft, from lint: `.Xr unison 1` is gone,
+since Unison installs no man page (SEE ALSO names
+`unison -doc all` instead); `rm` is written `.Ic rm`, not
+`.Xr rm 1`, since `.Xr` looks the page up in the system's
+`mandoc.db`, so the lint result would depend on the machine; and the
+`;` between the hash's parts is written `\&;`, since a bare `;` is
+an mdoc delimiter and left `.Li` empty. `~` is written `\(ti` so it
+renders as a plain tilde. There is no install target, as for the
+program.
 
 ## Bug Fixes
 

@@ -82,6 +82,7 @@ Background, especially `archiveFormat` in `update.ml`.
 | `tests/*.expected`        | expected output                                    |
 | `_build/`                 | build output (made by `make`, removed by `make clean`) |
 | `README.rst`              | user documentation                                 |
+| `man/unison-archives.1`   | the man page, in mdoc                              |
 | `PLAN.md`                 | planned and finished work                          |
 
 When a new module is added, add it to `MODULES` in `GNUmakefile`, in
@@ -124,6 +125,13 @@ by hand before accepting it.
 - `unison-archives --help` and `README.rst` must agree. `make test`
   checks that the README has `--help`'s usage line and a ``` ``OPTION`` ```
   entry for each option, but read both for the rest.
+- `man/unison-archives.1` is the man page, in mdoc, and must agree
+  with `--help` and `README.rst`. `make test` runs `mandoc -T lint`
+  on it, which must report nothing, and checks that its SYNOPSIS is
+  `--help`'s usage line and that it has an `.It Fl` entry for each
+  option. Read it with `man -l man/unison-archives.1`. Don't use
+  `.Xr` for a page that may not be installed (lint reports it), such
+  as `unison`.
 
 ## How PLAN.md works
 
